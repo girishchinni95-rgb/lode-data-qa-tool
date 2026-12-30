@@ -184,8 +184,8 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#b91c1c;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.0</span></h1>
-    <p>100% Offline &middot; Complete QC: Excel Checks + Before-vs-After PDF Red Revision Clouds &middot; Click Any Error to Pop Up Note</p>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#b91c1c;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.1</span></h1>
+    <p>100% Offline &middot; Complete QC: Excel Checks + Before-vs-After Physical Design Red Clouds &middot; Click Any Error to Pop Up Note</p>
   </div>
   <div class="legend">
     <span class="pill" style="background:#0052cc">BLUE = AMP</span>
@@ -193,7 +193,7 @@
     <span class="pill" style="background:#db2777">PINK = FM902T/B Splice</span>
     <span class="pill" style="background:#dc2626">RED = EOL</span>
     <span class="pill" style="background:#15803d">GREEN = Shaded LE</span>
-    <span class="pill" style="background:#991b1b;border:1px dashed #fecaca">RED CLOUD = b4 vs Map Diff</span>
+    <span class="pill" style="background:#991b1b;border:1px dashed #fecaca">RED CLOUD = Design Changes Only</span>
   </div>
 </header>
 
@@ -235,7 +235,7 @@
       <div class="drop" id="drop-b4" style="border-color:#fca5a5;background:#fff5f5">
         <span class="tag" style="background:#fee2e2;color:#991b1b">Optional &middot; Design Diff</span>
         <strong>4. Before Design PDF (<code>b4.pdf</code>)</strong>
-        <small>Compare <strong>b4 vs Overallmap</strong> &mdash; places <strong>red revision clouds</strong> + popups on any changed Tap (e.g. 4-port 23&rarr;20), Splitter, Coupler, AMP, EOL, LE, PS, or cable.</small>
+        <small>Compare <strong>b4 vs Overallmap</strong> &mdash; places <strong>red revision clouds ONLY on design changes</strong> (Tap, Splitter, Coupler, Added/Removed AMP/LE/EOL/PS, AMP Model swap, Node, Cable).</small>
         <input type="file" id="in-b4" accept=".pdf">
         <div class="finfo" id="fi-b4"><span id="fn-b4"></span><button type="button" class="rm" onclick="clearOne('b4')">&times; Remove</button></div>
       </div>
@@ -261,7 +261,11 @@
           <option value="large">Large (1.00&times;)</option>
         </select>
       </label>
-      <span class="note">Single-page PDF: click any colored error frame, note icon, or red revision cloud to pop up its full reason note!</span>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#7f1d1d;cursor:pointer">
+        <input type="checkbox" id="opt-diff-sig">
+        Also cloud signal/data-block edits (EQ/Pad/Volt/EOL)
+      </label>
+      <span class="note">Red revision clouds highlight <strong>design changes only</strong> (not Excel errors). Click any frame, note icon, or red cloud to pop up its full reason!</span>
     </div>
 
     <div class="actions">
@@ -23072,7 +23076,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
 
   // Main Before (b4) vs After (Overallmap) comparison
-  function compareDesignPdfs(b4Data, afterData, shxFont, helpers) {
+  // Default: physical design changes ONLY (taps, splitters/couplers, added/removed devices, amp model swap, cables).
+  // Set opts.includeSignalDiffs = true to also cloud signal/data-block value edits (Volt, In/Out, EQ, Pad, EOL values, etc.).
+  function compareDesignPdfs(b4Data, afterData, shxFont, helpers, opts) {
+    const includeSignalDiffs = !!(opts && opts.includeSignalDiffs);
     const S = afterData.scale || 1.0;
     const Sb = b4Data.scale || 1.0;
     const al = computeAlignment(b4Data, afterData);
@@ -23207,18 +23214,20 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const diffs = [];
       const chk = (lbl, bv, av) => { if (bv !== av) diffs.push(`${lbl}: ${bv || '-'} -> ${av || '-'}`); };
       chk('Model', normTok(db.pn), normTok(da.pn));
-      chk('Casc', normVal0(db.casc), normVal0(da.casc));
-      chk('PS', normTok(db.ps), normTok(da.ps));
-      chk('In1002/102', normPair0(db.in1002, db.in102), normPair0(da.in1002, da.in102));
-      chk('Out1002/102', normPair0(db.out1002, db.out102), normPair0(da.out1002, da.out102));
-      chk('In85/5', normPair0(db.in85, db.in5), normPair0(da.in85, da.in5));
-      chk('Out85/5', normPair0(db.out85, db.out5), normPair0(da.out85, da.out5));
-      chk('Dist', normVal0(db.dist), normVal0(da.dist));
-      chk('Splice', normTok(db.splice), normTok(da.splice));
-      chk('EQ', normPair0(db.fwd_eq, db.ret_eq), normPair0(da.fwd_eq, da.ret_eq));
-      chk('Pad', normPair0(db.fwd_pad, db.ret_pad), normPair0(da.fwd_pad, da.ret_pad));
-      chk('Volt', normVal0(db.volt), normVal0(da.volt));
-      chk('Mode', normTok(db.mode), normTok(da.mode));
+      if (includeSignalDiffs) {
+        chk('Casc', normVal0(db.casc), normVal0(da.casc));
+        chk('PS', normTok(db.ps), normTok(da.ps));
+        chk('In1002/102', normPair0(db.in1002, db.in102), normPair0(da.in1002, da.in102));
+        chk('Out1002/102', normPair0(db.out1002, db.out102), normPair0(da.out1002, da.out102));
+        chk('In85/5', normPair0(db.in85, db.in5), normPair0(da.in85, da.in5));
+        chk('Out85/5', normPair0(db.out85, db.out5), normPair0(da.out85, da.out5));
+        chk('Dist', normVal0(db.dist), normVal0(da.dist));
+        chk('Splice', normTok(db.splice), normTok(da.splice));
+        chk('EQ', normPair0(db.fwd_eq, db.ret_eq), normPair0(da.fwd_eq, da.ret_eq));
+        chk('Pad', normPair0(db.fwd_pad, db.ret_pad), normPair0(da.fwd_pad, da.ret_pad));
+        chk('Volt', normVal0(db.volt), normVal0(da.volt));
+        chk('Mode', normTok(db.mode), normTok(da.mode));
+      }
       if (diffs.length) {
         const nm = da.name || db.name || `AMP #${aa.a.idx}`;
         pushChange('AMP', 'CHANGED', aa.bb, `AMP Changed: ${nm}`, diffs.map((d) => d.split(': ')[1].split(' -> ')[0]).join(', '), diffs.map((d) => d.split(' -> ')[1]).join(', '), diffs.join(' | '));
@@ -23249,11 +23258,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         continue;
       }
       usedEB.add(bi);
-      const db = eolsB[bi].e.data;
-      const bLbl = `${db.top_left}|${db.dist}'|${db.f1002}/${db.f102}`;
-      if (normVal0(db.top_left) !== normVal0(da.top_left) || normVal0(db.dist) !== normVal0(da.dist) ||
-          normVal0(db.f1002) !== normVal0(da.f1002) || normVal0(db.f102) !== normVal0(da.f102)) {
-        pushChange('EOL', 'CHANGED', ea.bb, 'EOL Changed', bLbl, aLbl, `EOL changed: ${bLbl} -> ${aLbl}`);
+      if (includeSignalDiffs) {
+        const db = eolsB[bi].e.data;
+        const bLbl = `${db.top_left}|${db.dist}'|${db.f1002}/${db.f102}`;
+        if (normVal0(db.top_left) !== normVal0(da.top_left) || normVal0(db.dist) !== normVal0(da.dist) ||
+            normVal0(db.f1002) !== normVal0(da.f1002) || normVal0(db.f102) !== normVal0(da.f102)) {
+          pushChange('EOL', 'CHANGED', ea.bb, 'EOL Changed', bLbl, aLbl, `EOL changed: ${bLbl} -> ${aLbl}`);
+        }
       }
     }
     eolsB.forEach((eb, bi) => {
@@ -23279,9 +23290,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         continue;
       }
       usedLB.add(bi);
-      const bState = lesB[bi].l.shaded ? 'Shaded LE' : 'Hollow LE';
-      if (bState !== aState) {
-        pushChange('LE', 'CHANGED', la.bb, 'LE Changed', bState, aState, `LE symbol changed: ${bState} -> ${aState}`);
+      if (includeSignalDiffs) {
+        const bState = lesB[bi].l.shaded ? 'Shaded LE' : 'Hollow LE';
+        if (bState !== aState) {
+          pushChange('LE', 'CHANGED', la.bb, 'LE Changed', bState, aState, `LE symbol changed: ${bState} -> ${aState}`);
+        }
       }
     }
     lesB.forEach((lb, bi) => {
@@ -23311,7 +23324,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       usedPB.add(bi);
       const db = psB[bi].p.data;
       const bLbl = `${db.amp_draw}A / ${db.rated_a}A/${db.rated_v}V`;
-      if (normVal0(db.amp_draw) !== normVal0(da.amp_draw) || normVal0(db.rated_a) !== normVal0(da.rated_a) || normVal0(db.rated_v) !== normVal0(da.rated_v)) {
+      const ratingChanged = normVal0(db.rated_a) !== normVal0(da.rated_a) || normVal0(db.rated_v) !== normVal0(da.rated_v);
+      const drawChanged = normVal0(db.amp_draw) !== normVal0(da.amp_draw);
+      if (ratingChanged || (includeSignalDiffs && drawChanged)) {
         pushChange('PS', 'CHANGED', pa.bb, 'Power Supply Changed', bLbl, aLbl, `PS changed: ${bLbl} -> ${aLbl}`);
       }
     }
@@ -23640,6 +23655,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('results').style.display = 'none';
     $('tbody').innerHTML = '';
     $('search').value = '';
+    if ($('opt-diff-sig')) $('opt-diff-sig').checked = false;
     setStatus('', '');
     setStep(1);
     $('btn-run').disabled = false;
@@ -23766,8 +23782,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
       let diffRes = null;
       if (b4Buf) {
+        const includeSigDiffs = !!($('opt-diff-sig') && $('opt-diff-sig').checked);
         const b4Data = await window.LodeShxQA.extractCadDataFromPdf(new Uint8Array(b4Buf), window.__SHX_FONT__, window.__PS_FONT__);
-        diffRes = window.LodeDiffEngine.compareDesignPdfs(b4Data, pdfData, window.__SHX_FONT__, window.LodeShxQA.helpers);
+        diffRes = window.LodeDiffEngine.compareDesignPdfs(b4Data, pdfData, window.__SHX_FONT__, window.LodeShxQA.helpers, {
+          includeSignalDiffs: includeSigDiffs,
+        });
         for (const ch of diffRes.changes) {
           rep.findings.push({
             id: ch.id, category: 'DESIGN_DIFF', color_group: 'DIFF', status: 'FAIL',
@@ -23824,7 +23843,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <div class="kpi pink"><div class="lbl">PINK &middot; FM902T/B</div><div class="val">${blocksBy('SPLICE')}</div><div class="note">${issueCountBy('SPLICE')} findings</div></div>
         <div class="kpi red"><div class="lbl">RED &middot; EOL Blocks</div><div class="val">${blocksBy('EOL')}</div><div class="note">${issueCountBy('EOL')} findings</div></div>
         <div class="kpi green"><div class="lbl">GREEN &middot; Shaded LE</div><div class="val">${blocksBy('LE')}</div><div class="note">${issueCountBy('LE')} shaded / ${s.le_count || 0} total</div></div>
-        ${b4File ? `<div class="kpi cloud"><div class="lbl">RED CLOUD &middot; Diff</div><div class="val" style="color:#991b1b">${s.diff_count || 0}</div><div class="note">b4 vs Overallmap</div></div>` : ''}
+        ${b4File ? `<div class="kpi cloud"><div class="lbl">RED CLOUD &middot; Diff</div><div class="val" style="color:#991b1b">${s.diff_count || 0}</div><div class="note">${($('opt-diff-sig') && $('opt-diff-sig').checked) ? 'design + signal edits' : 'design changes only'}</div></div>` : ''}
       `;
 
       curFilter = 'ISSUES';
