@@ -181,7 +181,7 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#15803d;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v5.0</span></h1>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#15803d;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v5.1</span></h1>
     <p>100% Offline &middot; Single-Page 5-Color QA PDF &middot; Click Any Error to Pop Up Note &middot; No JSON / No Extra Pages</p>
   </div>
   <div class="legend">
@@ -21375,20 +21375,25 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (by1 - ys[ys.length - 1] > 2.0 * S) ys.push(by1);
       const mx = (bx0 + bx1) / 2;
 
+      let lastFromPdf = false;
       function dcell(x0, y0, x1, y1, allowed, closestY) {
         // Real selectable PDF text takes priority (exact Unicode characters!)
         const tHits = pdfTxtIdx.query(x0, y0, x1, y1);
         if (tHits.length) {
+          lastFromPdf = true;
           return tHits.sort((a, b) => a.x - b.x).map((t) => t.text).join('').trim();
         }
+        lastFromPdf = false;
         let hits = textIdx.query(x0, y0, x1, y1);
         if (closestY !== undefined && hits.length) hits = selectClosestBand(hits, closestY, S);
         if (!hits.length) return '';
         return shx.decodeGroups(groupHoriz(hits, 0.12 * S), 0, allowed, S)[0];
       }
 
+      const rawName = dcell(bx0 - 2 * S, by0 - 6.0 * S, bx1 + 2 * S, by0 - 0.1 * S, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', by0 - 2.0 * S).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const shxName = !lastFromPdf;
       const data = {
-        name: dcell(bx0 - 2 * S, by0 - 6.0 * S, bx1 + 2 * S, by0 - 0.1 * S, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', by0 - 2.0 * S).toUpperCase().replace(/[^A-Z0-9]/g, ''),
+        name: rawName, _shxName: shxName, _shxPs: false,
         pn: '', casc: '', ps: '',
         in1002: '', in102: '', out1002: '', out102: '',
         in85: '', in5: '', out85: '', out5: '',
@@ -21400,6 +21405,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         data.pn = dcell(bx0 + 0.25 * S, ys[0] + 0.15 * S, bx1 - 0.25 * S, ys[1] - 0.15 * S, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-').trim();
         data.casc = dcell(bx0 + 0.25 * S, ys[1] + 0.12 * S, mx - 0.15 * S, ys[2] - 0.12 * S, '0123456789').replace(/[^0-9]/g, '');
         data.ps = dcell(mx + 0.15 * S, ys[1] + 0.12 * S, bx1 - 0.25 * S, ys[2] - 0.12 * S, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789').toUpperCase();
+        data._shxPs = !lastFromPdf;
         [data.in1002, data.in102] = splitPair(dcell(bx0 + 0.25 * S, ys[2] + 0.12 * S, mx - 0.15 * S, ys[3] - 0.12 * S, '0123456789./'));
         [data.out1002, data.out102] = splitPair(dcell(mx + 0.15 * S, ys[2] + 0.12 * S, bx1 - 0.25 * S, ys[3] - 0.12 * S, '0123456789./'));
         [data.in85, data.in5] = splitPair(dcell(bx0 + 0.25 * S, ys[3] + 0.12 * S, mx - 0.15 * S, ys[4] - 0.12 * S, '0123456789./'));
@@ -21627,23 +21633,58 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function stripPad(val) {
     if (val === null || val === undefined) return '';
-    const s = String(val).trim();
-    if (s.toUpperCase().startsWith('NPB-')) {
-      const n = parseFloat(s.slice(4));
-      return Number.isFinite(n) ? String(Math.round(n / 10)) : s.slice(4);
+    let s = String(val).replace(/\s+/g, '').toUpperCase();
+    if (!s) return '';
+    if (s.startsWith('NPB-')) {
+      const rest = s.slice(4);
+      if (/^-?\d+(?:\.\d+)?$/.test(rest)) {
+        const n = parseFloat(rest);
+        return Number.isFinite(n) ? String(Math.round(n / 10)) : rest;
+      }
+      return rest;
     }
+    if (/^J(?:MP|UMP|UMPER)?$/.test(s)) return 'J';
+    if (/^\d+(?:\.\d+)?$/.test(s)) return String(parseFloat(s));
     return s;
   }
   function stripEq(val) {
     if (val === null || val === undefined) return '';
-    const s = String(val).trim();
-    if (s.toUpperCase() === 'VOID') return 'VOID';
-    if (s.toUpperCase().startsWith('CE-120-')) {
-      const x = s.slice(7);
-      return x.toLowerCase().startsWith('j') ? 'J' : x;
-    }
-    if (s.toUpperCase().startsWith('MEQ-85-')) return s.slice(7);
+    let s = String(val).replace(/\s+/g, '').toUpperCase();
+    if (!s) return '';
+    if (s === 'VOID' || s === 'CE-120-VOID' || s === 'MEQ-85-VOID') return 'VOID';
+    // Strip known Lode Data prefixes even when original cell had spaces after hyphen (e.g. "CE-120-  8", "CE-120- CS4")
+    s = s.replace(/^(?:CE-\d+-|MEQ-\d+-|EQ-)/, '');
+    if (s === 'VOID') return 'VOID';
+    if (/^J(?:MP|UMP|UMPER)?$/.test(s)) return 'J';
+    // Strip leading zeros on pure numeric tokens (e.g. "08"->"8", "00"->"0") and prefix+number tokens (e.g. "CS08"->"CS8")
+    if (/^\d+(?:\.\d+)?$/.test(s)) return String(parseFloat(s));
+    const mPfx = s.match(/^([A-Z]+)(\d+(?:\.\d+)?)$/);
+    if (mPfx) return mPfx[1] + String(parseFloat(mPfx[2]));
     return s;
+  }
+  function normPair(a, b, tokFn) {
+    const sa = String(a == null ? '' : a).trim();
+    const sb = String(b == null ? '' : b).trim();
+    if (sa.includes('/') && !sb) {
+      const parts = sa.split('/');
+      return `${tokFn(parts[0])}/${tokFn(parts.slice(1).join('/'))}`;
+    }
+    const na = tokFn(sa), nb = tokFn(sb);
+    if (!na && !nb) return '';
+    return `${na}/${nb}`;
+  }
+  function eqShxB8(pdfStr, excelStr) {
+    // Only allow SHX glyph confusion 8->B where Excel specifically has 'B' (never turns real typos into PASS!)
+    const p = String(pdfStr || '').replace(/\s+/g, '').toUpperCase();
+    const e = String(excelStr || '').replace(/\s+/g, '').toUpperCase();
+    if (p.length !== e.length || !p.length) return false;
+    let diffs = 0;
+    for (let i = 0; i < p.length; i++) {
+      if (p[i] === e[i]) continue;
+      if (p[i] === '8' && e[i] === 'B') { diffs++; continue; }
+      return false;
+    }
+    return diffs > 0 && diffs <= 2;
   }
   function colToLetter(c1) {
     let n = c1, s = '';
@@ -21828,10 +21869,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         if (bestRec && bestSc >= 70) {
           ex = bestRec;
-          add('AMP_NAMING', 'AMP', 'FAIL', pname, 'Amp Name', ex.name, pname, 'Typo/Mismatch',
-            `active.xlsx!${ex.cNameLet}${ex.row}`, ploc,
-            `Amp Name mismatch: active.xlsx='${ex.name}' vs PDF='${pname}' (${Math.round(bestSc)}%).`,
-            `Verify/fix active.xlsx!${ex.cNameLet}${ex.row} ('${ex.name}') vs PDF ('${pname}').`, 'AMP', idx);
+          if (d._shxName && eqShxB8(pname, ex.name)) {
+            add('AMP_NAMING', 'AMP', 'PASS', ex.name, 'Amp Name', ex.name, ex.name, 'Exact', `active.xlsx!${ex.cNameLet}${ex.row}`, ploc, 'Exact match (SHX B/8 normalized).', 'None', 'AMP', idx);
+          } else {
+            add('AMP_NAMING', 'AMP', 'FAIL', pname, 'Amp Name', ex.name, pname, 'Typo/Mismatch',
+              `active.xlsx!${ex.cNameLet}${ex.row}`, ploc,
+              `Amp Name mismatch: active.xlsx='${ex.name}' vs PDF='${pname}' (${Math.round(bestSc)}%).`,
+              `Verify/fix active.xlsx!${ex.cNameLet}${ex.row} ('${ex.name}') vs PDF ('${pname}').`, 'AMP', idx);
+          }
         }
       } else if (ex) {
         add('AMP_NAMING', 'AMP', 'PASS', pname, 'Amp Name', ex.name, pname, 'Exact', `active.xlsx!${ex.cNameLet}${ex.row}`, ploc, 'Exact match.', 'None', 'AMP', idx);
@@ -21843,7 +21888,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
       matchedExcel.add(ex.name.toUpperCase());
       ampExcelByIdx[idx] = ex;
-      const r = ex.row, dev = pname || ex.name;
+      const r = ex.row, dev = (d._shxName && eqShxB8(pname, ex.name)) ? ex.name : (pname || ex.name);
 
       // Optical node box drawn on L352 (no RF signal rows expected!)
       if (ex.is_node && !d.in1002 && !d.out1002) {
@@ -21851,9 +21896,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         continue;
       }
 
-      if (d.pn === ex.pn) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'Part Number', ex.pn, d.pn, 'Exact', `active.xlsx!J${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
-      else if (d.pn.toUpperCase() === ex.pn.toUpperCase()) add('AMP_SIGNAL', 'AMP', 'WARN', dev, 'Part Number', ex.pn, d.pn, 'Case Diff', `active.xlsx!J${r}`, ploc, `Case differs: Excel='${ex.pn}', PDF='${d.pn}'.`, `Capitalize to '${ex.pn}'.`, 'AMP', idx);
-      else add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'Part Number', ex.pn, d.pn, 'WRONG MODEL', `active.xlsx!J${r}`, ploc, `Outdated/wrong model: Excel='${ex.pn}' vs PDF='${d.pn}'.`, `Update PDF AMP #${idx} to '${ex.pn}'.`, 'AMP', idx);
+      const exPn = String(ex.pn || '').replace(/\s+/g, ' ').trim();
+      const pdfPn = String(d.pn || '').replace(/\s+/g, ' ').trim();
+      if (pdfPn === exPn) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'Part Number', exPn, pdfPn, 'Exact', `active.xlsx!J${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
+      else if (pdfPn.toUpperCase() === exPn.toUpperCase()) add('AMP_SIGNAL', 'AMP', 'WARN', dev, 'Part Number', exPn, pdfPn, 'Case Diff', `active.xlsx!J${r}`, ploc, `Case differs: Excel='${exPn}', PDF='${pdfPn}'.`, `Capitalize to '${exPn}'.`, 'AMP', idx);
+      else add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'Part Number', exPn, pdfPn, 'WRONG MODEL', `active.xlsx!J${r}`, ploc, `Outdated/wrong model: Excel='${exPn}' vs PDF='${pdfPn}'.`, `Update PDF AMP #${idx} to '${exPn}'.`, 'AMP', idx);
 
       function cmpNum(field, colLbl, ev, pvRaw, tol, cgrp, cat) {
         const pv = toNum(pvRaw);
@@ -21867,8 +21914,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
 
       cmpNum('Cascade', 'S-U', ex.casc, d.casc, 0);
-      if (d.ps.toUpperCase() === ex.ps.toUpperCase()) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'PS Name', ex.ps, d.ps, 'Exact', `active.xlsx!K${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
-      else add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'PS Name', ex.ps, d.ps, 'Mismatch', `active.xlsx!K${r}`, ploc, `PS Name mismatch: Excel='${ex.ps}', PDF='${d.ps}'.`, `Update PDF PS Name to '${ex.ps}'.`, 'AMP', idx);
+      const exPs = String(ex.ps || '').replace(/\s+/g, '').toUpperCase();
+      const pdfPs = String(d.ps || '').replace(/\s+/g, '').toUpperCase();
+      if (pdfPs === exPs || (d._shxPs && eqShxB8(pdfPs, exPs))) {
+        add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'PS Name', exPs, pdfPs === exPs ? pdfPs : exPs, 'Exact', `active.xlsx!K${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
+      } else {
+        add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'PS Name', exPs, pdfPs, 'Mismatch', `active.xlsx!K${r}`, ploc, `PS Name mismatch: Excel='${exPs}', PDF='${pdfPs}'.`, `Update PDF PS Name to '${exPs}'.`, 'AMP', idx);
+      }
 
       cmpNum('Input 1002', 'V', halfUp(ex.in1002, 0), d.in1002, 0);
       cmpNum('Input 102', 'X', halfUp(ex.in102, 0), d.in102, 0);
@@ -21880,29 +21932,33 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       cmpNum('Output 5 (Ret)', 'AK', halfUp(ex.out5, 0), d.out5, 0);
       cmpNum('Active Distance (ft)', 'AW', ex.dist, d.dist, 0);
 
-      const exEq = `${ex.fwd_eq}/${ex.ret_eq}`, pdfEq = `${d.fwd_eq}/${d.ret_eq}`.replace(/^\/|\/$/g, '');
-      if (pdfEq.toUpperCase() === exEq.toUpperCase()) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'Fwd/Ret EQ', exEq, pdfEq, 'Exact', `active.xlsx!P/R${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
+      const exEq = normPair(ex.fwd_eq, ex.ret_eq, stripEq);
+      const pdfEq = normPair(d.fwd_eq, d.ret_eq, stripEq);
+      if (pdfEq === exEq) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'Fwd/Ret EQ', exEq, pdfEq, 'Exact', `active.xlsx!P/R${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
       else add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'Fwd/Ret EQ', exEq, pdfEq, 'Mismatch', `active.xlsx!P/R${r}`, ploc, `EQ mismatch: Excel=${exEq}, PDF=${pdfEq}.`, `Update EQ to ${exEq}.`, 'AMP', idx);
 
-      const exPad = `${ex.fwd_pad}/${ex.ret_pad}`, pdfPad = `${d.fwd_pad}/${d.ret_pad}`.replace(/^\/|\/$/g, '');
+      const exPad = normPair(ex.fwd_pad, ex.ret_pad, stripPad);
+      const pdfPad = normPair(d.fwd_pad, d.ret_pad, stripPad);
       if (pdfPad === exPad) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'Fwd/Ret Pad', exPad, pdfPad, 'Exact', `active.xlsx!O/Q${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
       else add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'Fwd/Ret Pad', exPad, pdfPad, 'Mismatch', `active.xlsx!O/Q${r}`, ploc, `Pad mismatch: Excel=${exPad}, PDF=${pdfPad}.`, `Update Pad to ${exPad}.`, 'AMP', idx);
 
       cmpNum('Voltage (V)', ex.cVoltLet, ex.volt, d.volt, 0.05, 'VOLTAGE', 'VOLTAGE');
 
-      if (d.mode === ex.mode) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'Power Mode', ex.mode, d.mode, 'Exact', `active.xlsx!AT${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
-      else if (d.mode && d.mode[0] === ex.mode) add('AMP_SIGNAL', 'AMP', 'WARN', dev, 'Power Mode', ex.mode, d.mode, 'Style', `active.xlsx!AT${r}`, ploc, `Written as '${d.mode}' instead of '${ex.mode}'.`, `Standardize to '${ex.mode}'.`, 'AMP', idx);
-      else add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'Power Mode', ex.mode, d.mode, 'Mismatch', `active.xlsx!AT${r}`, ploc, `Mode mismatch: Excel=${ex.mode}, PDF=${d.mode}.`, `Update to '${ex.mode}'.`, 'AMP', idx);
+      const exMode = String(ex.mode || '').replace(/\s+/g, '').toUpperCase();
+      const pdfMode = String(d.mode || '').replace(/\s+/g, '').toUpperCase();
+      if (pdfMode === exMode) add('AMP_SIGNAL', 'AMP', 'PASS', dev, 'Power Mode', exMode, pdfMode, 'Exact', `active.xlsx!AT${r}`, ploc, 'Matches.', 'None', 'AMP', idx);
+      else if (pdfMode && exMode && pdfMode[0] === exMode[0]) add('AMP_SIGNAL', 'AMP', 'WARN', dev, 'Power Mode', exMode, pdfMode, 'Style', `active.xlsx!AT${r}`, ploc, `Written as '${pdfMode}' instead of '${exMode}'.`, `Standardize to '${exMode}'.`, 'AMP', idx);
+      else add('AMP_SIGNAL', 'AMP', 'FAIL', dev, 'Power Mode', exMode, pdfMode, 'Mismatch', `active.xlsx!AT${r}`, ploc, `Mode mismatch: Excel=${exMode}, PDF=${pdfMode}.`, `Update to '${exMode}'.`, 'AMP', idx);
 
-      if (spliceModels.has(ex.pn.toUpperCase())) {
-        const pdfSp = (d.splice || '').toUpperCase();
-        const expSp = ex.expected_splice.toUpperCase();
+      if (spliceModels.has(exPn.toUpperCase())) {
+        const pdfSp = String(d.splice || '').replace(/\s+/g, '').toUpperCase();
+        const expSp = String(ex.expected_splice || '').replace(/\s+/g, '').toUpperCase();
         const st = pdfSp === expSp ? 'PASS' : 'FAIL';
-        add('FM902_SPLICE', 'SPLICE', st, dev, `Splice Code (${ex.pn})`,
+        add('FM902_SPLICE', 'SPLICE', st, dev, `Splice Code (${exPn})`,
           `${expSp} (${ex.couplers.join(', ') || 'None'})`, pdfSp,
           st === 'PASS' ? 'Exact' : 'Mismatch',
           `active.xlsx!${ex.cCplrRange}`, ploc,
-          st === 'PASS' ? `Matches (${pdfSp} - ${ex.splice_reason}).` : `Splice code mismatch on ${ex.pn}: PDF='${pdfSp}' vs Excel expected='${expSp}' (${ex.splice_reason}).`,
+          st === 'PASS' ? `Matches (${pdfSp} - ${ex.splice_reason}).` : `Splice code mismatch on ${exPn}: PDF='${pdfSp}' vs Excel expected='${expSp}' (${ex.splice_reason}).`,
           st === 'PASS' ? 'None' : `Verify coupler in active.xlsx!${ex.cCplrRange} or update PDF splice code from '${pdfSp}' to '${expSp}'.`,
           'AMP', idx);
       }
