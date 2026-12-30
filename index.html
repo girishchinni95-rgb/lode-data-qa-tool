@@ -178,7 +178,7 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool</h1>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#334155;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v3.2</span></h1>
     <p>100% Offline · Reads Stroked-Vector CAD PDFs Directly · Returns 4-Color Annotated Error PDF · No JSON / No Install</p>
   </div>
   <div class="legend">
@@ -223,6 +223,29 @@
         <input type="file" id="in-tap" accept=".xlsx,.xlsm,.xls">
         <div class="finfo" id="fi-tap"><span id="fn-tap"></span><button type="button" class="rm" onclick="clearOne('tap')">&times; Remove</button></div>
       </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:16px;padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0">
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#1e293b">
+        Note Style:
+        <select id="opt-style" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;background:#fff;color:#0f172a;font-weight:600">
+          <option value="auto" selected>Auto (Recommended &mdash; never hides design)</option>
+          <option value="sticky">Movable Sticky Notes (Icons only &mdash; 100% design visible)</option>
+          <option value="movable">Movable Callout Boxes (Drag &amp; move in PDF viewer)</option>
+          <option value="static">Auto-Sized Static Boxes (Print-ready)</option>
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#1e293b">
+        Note Size:
+        <select id="opt-size" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;background:#fff;color:#0f172a;font-weight:600">
+          <option value="auto" selected>Auto (Scales with plot &amp; issue count)</option>
+          <option value="tiny">Tiny (0.34&times;)</option>
+          <option value="small">Small (0.50&times;)</option>
+          <option value="medium">Medium (0.75&times;)</option>
+          <option value="large">Large (1.00&times;)</option>
+        </select>
+      </label>
+      <span class="note">Every note can be moved/dragged in Adobe Acrobat, Bluebeam, or Foxit.</span>
     </div>
 
     <div class="actions">
@@ -22505,8 +22528,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         tapData = window.LodeShxQA.tryParseTapWorkbook(actWb);
       }
 
-      const styleMode = $('opt-style').value;
-      const sizeMode = $('opt-size').value;
+      const styleMode = $('opt-style') ? $('opt-style').value : 'auto';
+      const sizeMode = $('opt-size') ? $('opt-size').value : 'auto';
       const rep = window.LodeShxQA.runQa(pdfData, actData, tapData);
       const outBytes = await window.LodeShxQA.annotatePdfWithFindings(pdfData, rep, pdfFile.name, { styleMode, sizeMode });
       const ni = outBytes.__noteInfo || { style: styleMode, noteScale: pdfData.scale || 1, plotScale: pdfData.scale || 1 };
