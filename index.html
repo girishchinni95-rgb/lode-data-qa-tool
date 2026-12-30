@@ -181,8 +181,8 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#15803d;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v4.0</span></h1>
-    <p>100% Offline &middot; 5-Color QA + Clickable Reason Cards Atlas &middot; Works in Every PDF Viewer &middot; No JSON / No Install</p>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#15803d;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v4.1</span></h1>
+    <p>100% Offline &middot; Single-Page 5-Color QA PDF &middot; Auto-Sized Visible Notes (No Extra Pages) &middot; No JSON / No Install</p>
   </div>
   <div class="legend">
     <span class="pill" style="background:#0052cc">BLUE = AMP</span>
@@ -233,24 +233,23 @@
       <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#1e293b">
         Note Style:
         <select id="opt-style" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;background:#fff;color:#0f172a;font-weight:600">
-          <option value="auto" selected>Auto (Recommended &mdash; Clickable Tags + Visible Cards)</option>
-          <option value="atlas">Spotlight Tags + Reason Cards Atlas (Cleanest &mdash; Works Everywhere)</option>
-          <option value="movable">Draggable Callout Boxes + Reason Cards Atlas</option>
-          <option value="static">Static Vector Boxes + Reason Cards Atlas (Print-ready)</option>
-          <option value="sticky">Sticky Note Icons + Reason Cards Atlas</option>
+          <option value="auto" selected>Auto (Same Page &mdash; Best fit for PDF size &amp; density)</option>
+          <option value="margins">Same-Page Empty Margins Grid (Cleanest for dense maps)</option>
+          <option value="movable">Same-Page Beside Blocks (Draggable boxes + leaders)</option>
+          <option value="static">Same-Page Static Boxes (Print-ready vector)</option>
         </select>
       </label>
       <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#1e293b">
         Note Size:
         <select id="opt-size" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;background:#fff;color:#0f172a;font-weight:600">
-          <option value="auto" selected>Auto (Scales with plot &amp; issue count)</option>
+          <option value="auto" selected>Auto (Scales with PDF &amp; issue count)</option>
           <option value="tiny">Tiny (0.34&times;)</option>
           <option value="small">Small (0.50&times;)</option>
-          <option value="medium">Medium (0.75&times;)</option>
+          <option value="medium">Medium (0.72&times;)</option>
           <option value="large">Large (1.00&times;)</option>
         </select>
       </label>
-      <span class="note">Every # tag on Page 1 jumps to its always-visible Reason Card on Pages 2+ (and <code>&lt; MAP</code> jumps right back) in Chrome, Edge, Acrobat &amp; print!</span>
+      <span class="note">All 5-color notes stay on Page 1 (no extra pages), remain visible in every PDF viewer, and can be dragged/moved in Acrobat, Bluebeam, or Foxit.</span>
     </div>
 
     <div class="actions">
@@ -21593,8 +21592,28 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     const shaded_les = les.filter((le) => le.shaded);
 
+    // Compute tight visual bounding box of actual CAD design content (excluding page borders)
+    let dx0 = Infinity, dy0 = Infinity, dx1 = -Infinity, dy1 = -Infinity;
+    const vwAll = parsed.xf.vw, vhAll = parsed.xf.vh;
+    function expandB(x0, y0, x1, y1) {
+      if ((x1 - x0) > vwAll * 0.94 || (y1 - y0) > vhAll * 0.94) return;
+      if (x0 < 0 || y0 < 0 || x1 > vwAll + 5 || y1 > vhAll + 5) return;
+      if (x0 < dx0) dx0 = x0;
+      if (y0 < dy0) dy0 = y0;
+      if (x1 > dx1) dx1 = x1;
+      if (y1 > dy1) dy1 = y1;
+    }
+    for (const arr of [parsed.L352, parsed.L353, parsed.L344, lePaths, parsed.TEXT]) {
+      for (const p of arr) expandB(p.x0, p.y0, p.x1, p.y1);
+    }
+    for (const t of parsed.textItems) expandB(t.x0, t.y0, t.x1, t.y1);
+    for (const o of [...amps, ...eols, ...power_supplies, ...les]) expandB(o.bbox.x0, o.bbox.y0, o.bbox.x1, o.bbox.y1);
+    const designBounds = isFinite(dx0)
+      ? { x0: Math.max(0, dx0), y0: Math.max(0, dy0), x1: Math.min(vwAll, dx1), y1: Math.min(vhAll, dy1) }
+      : { x0: 20, y0: 20, x1: vwAll - 20, y1: vhAll - 20 };
+
     return {
-      pdfDoc, xf: parsed.xf, amps, eols, power_supplies, les, shaded_les, scale: S, ampSize,
+      pdfDoc, xf: parsed.xf, amps, eols, power_supplies, les, shaded_les, scale: S, ampSize, designBounds,
       layerCounts: { L352: parsed.L352.length, L353: parsed.L353.length, L344: parsed.L344.length, L332: lePaths.length, TEXT: parsed.TEXT.length, pdfText: parsed.textItems.length },
     };
   }
@@ -22066,27 +22085,25 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   async function annotatePdfWithFindings(pdfData, report, srcName, opts) {
     opts = opts || {};
-    const reqStyle = opts.styleMode || 'auto'; // 'auto' | 'atlas' | 'movable' | 'static' | 'sticky'
+    const reqStyle = opts.styleMode || 'auto'; // 'auto' | 'margins' | 'movable' | 'static'
     const reqSize = opts.sizeMode || 'auto';   // 'auto' | 'tiny' | 'small' | 'medium' | 'large'
 
     const PDFLib = global.PDFLib;
     const { rgb, degrees, StandardFonts, PDFName, PDFString, PDFNumber } = PDFLib;
-    const zoomNull = PDFLib.PDFNull || PDFNumber.of(0);
     const pdfDoc = pdfData.pdfDoc;
     const page = pdfDoc.getPage(0);
-    const page0Ref = page.ref;
     const xf = pdfData.xf;
     const rotDeg = xf.rot;
     const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-    const WHITE = rgb(1, 1, 1), DARK = rgb(0.08, 0.12, 0.18), MUTED = rgb(0.35, 0.42, 0.52);
+    const WHITE = rgb(1, 1, 1), DARK = rgb(0.08, 0.12, 0.18);
     const STYLE = {
-      AMP:     { stroke: rgb(0.00, 0.32, 0.80), fill: rgb(0.00, 0.32, 0.80), bg: rgb(0.93, 0.96, 1.00), htxt: WHITE, c: [0.00, 0.32, 0.80], bgc: [0.93, 0.96, 1.00], htxc: [1, 1, 1], label: 'AMP', colorName: 'BLUE' },
-      VOLTAGE: { stroke: rgb(0.76, 0.50, 0.00), fill: rgb(0.99, 0.88, 0.28), bg: rgb(1.00, 0.98, 0.86), htxt: rgb(0.14, 0.10, 0.00), c: [0.95, 0.77, 0.06], bgc: [1.00, 0.98, 0.86], htxc: [0.14, 0.10, 0.00], borderc: [0.76, 0.50, 0.00], fillc: [0.99, 0.88, 0.28], label: 'VOLTAGE / PS', colorName: 'YELLOW' },
-      SPLICE:  { stroke: rgb(0.86, 0.15, 0.47), fill: rgb(0.86, 0.15, 0.47), bg: rgb(0.99, 0.91, 0.95), htxt: WHITE, c: [0.86, 0.15, 0.47], bgc: [0.99, 0.91, 0.95], htxc: [1, 1, 1], label: 'FM902T/B SPLICE', colorName: 'PINK' },
-      EOL:     { stroke: rgb(0.86, 0.12, 0.12), fill: rgb(0.86, 0.12, 0.12), bg: rgb(1.00, 0.93, 0.93), htxt: WHITE, c: [0.86, 0.12, 0.12], bgc: [1.00, 0.93, 0.93], htxc: [1, 1, 1], label: 'EOL', colorName: 'RED' },
-      LE:      { stroke: rgb(0.08, 0.50, 0.24), fill: rgb(0.09, 0.64, 0.29), bg: rgb(0.91, 0.99, 0.93), htxt: WHITE, c: [0.09, 0.64, 0.29], bgc: [0.91, 0.99, 0.93], htxc: [1, 1, 1], label: 'SHADED LE', colorName: 'GREEN' },
+      AMP:     { stroke: rgb(0.00, 0.32, 0.80), fill: rgb(0.00, 0.32, 0.80), bg: rgb(0.93, 0.96, 1.00), htxt: WHITE, c: [0.00, 0.32, 0.80], bgc: [0.93, 0.96, 1.00], htxc: [1, 1, 1], label: 'AMP' },
+      VOLTAGE: { stroke: rgb(0.76, 0.50, 0.00), fill: rgb(0.99, 0.88, 0.28), bg: rgb(1.00, 0.98, 0.86), htxt: rgb(0.14, 0.10, 0.00), c: [0.95, 0.77, 0.06], bgc: [1.00, 0.98, 0.86], htxc: [0.14, 0.10, 0.00], borderc: [0.76, 0.50, 0.00], fillc: [0.99, 0.88, 0.28], label: 'VOLTAGE' },
+      SPLICE:  { stroke: rgb(0.86, 0.15, 0.47), fill: rgb(0.86, 0.15, 0.47), bg: rgb(0.99, 0.91, 0.95), htxt: WHITE, c: [0.86, 0.15, 0.47], bgc: [0.99, 0.91, 0.95], htxc: [1, 1, 1], label: 'SPLICE CODE' },
+      EOL:     { stroke: rgb(0.86, 0.12, 0.12), fill: rgb(0.86, 0.12, 0.12), bg: rgb(1.00, 0.93, 0.93), htxt: WHITE, c: [0.86, 0.12, 0.12], bgc: [1.00, 0.93, 0.93], htxc: [1, 1, 1], label: 'EOL' },
+      LE:      { stroke: rgb(0.08, 0.50, 0.24), fill: rgb(0.09, 0.64, 0.29), bg: rgb(0.91, 0.99, 0.93), htxt: WHITE, c: [0.09, 0.64, 0.29], bgc: [0.91, 0.99, 0.93], htxc: [1, 1, 1], label: 'SHADED LE' },
     };
 
     const ampC = {}, eolC = {}, psC = {}, leMap = {};
@@ -22108,17 +22125,44 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     const pw = xf.vw, ph = xf.vh;
     const S = pdfData.scale || 1.0;
     const cnt = callouts.length;
-    const D = cnt <= 25 ? 1.0 : (cnt <= 50 ? 0.78 : (cnt <= 95 ? 0.58 : 0.45));
-    const autoScale = Math.max(0.30, Math.min(1.0, S * D));
-    const sizeMap = { auto: autoScale, tiny: 0.34, small: 0.50, medium: 0.75, large: 1.0 };
-    const NS = sizeMap[reqSize] !== undefined ? sizeMap[reqSize] : autoScale;
+    const db = pdfData.designBounds || { x0: 20, y0: 20, x1: pw - 20, y1: ph - 20 };
 
-    // v4.0 Auto Style:
-    //  - Dense or small-scale maps: 'atlas' (Spotlight #NN clickable pill tags on Page 1 + Pages 2+ Reason Cards Atlas)
-    //  - Sparse full-scale maps:    'movable' (Draggable /FreeText callout boxes on Page 1 + Pages 2+ Reason Cards Atlas)
+    // Outer margins reserved strictly OUTSIDE the CAD drawing (same Page 1!)
+    const pageM = 16;
+    const legTopH = Math.max(28, Math.min(44, ph * 0.018));
+    const dbPad = Math.max(18, 28 * S);
+    const marginBands = [];
+    const topEnd = db.y0 - dbPad;
+    const topStart = pageM + legTopH + 8;
+    if (topEnd - topStart >= 120 && pw - pageM * 2 >= 260) {
+      marginBands.push({ name: 'top', x0: pageM, y0: topStart, x1: pw - pageM, y1: topEnd });
+    }
+    const botStart = db.y1 + dbPad;
+    const botEnd = ph - pageM;
+    if (botEnd - botStart >= 120 && pw - pageM * 2 >= 260) {
+      marginBands.push({ name: 'bottom', x0: pageM, y0: botStart, x1: pw - pageM, y1: botEnd });
+    }
+    // Tall/narrow maps: use empty left/right vertical bands too
+    const vY0 = topEnd - topStart >= 120 ? db.y0 - dbPad : topStart;
+    const vY1 = botEnd - botStart >= 120 ? db.y1 + dbPad : botEnd;
+    if (db.x0 - dbPad - pageM >= 220 && vY1 - vY0 >= 200) {
+      marginBands.push({ name: 'left', x0: pageM, y0: vY0, x1: db.x0 - dbPad, y1: vY1 });
+    }
+    if (pw - pageM - (db.x1 + dbPad) >= 220 && vY1 - vY0 >= 200) {
+      marginBands.push({ name: 'right', x0: db.x1 + dbPad, y0: vY0, x1: pw - pageM, y1: vY1 });
+    }
+    const totalMarginArea = marginBands.reduce((s, b) => s + (b.x1 - b.x0) * (b.y1 - b.y0), 0);
+
+    // Choose cleanest SAME-PAGE layout automatically (NEVER creates Page 2!)
     const effStyle = reqStyle === 'auto'
-      ? ((S < 0.78 || cnt > 45) ? 'atlas' : 'movable')
-      : reqStyle;
+      ? (((cnt > 36 || S < 0.72) && totalMarginArea >= 0.16 * pw * ph) ? 'margins' : 'movable')
+      : (reqStyle === 'atlas' || reqStyle === 'sticky' ? 'margins' : reqStyle);
+
+    // Auto-reduce note size smoothly depending on PDF plot scale & issue count
+    const baseSize = cnt <= 18 ? 0.78 : (cnt <= 32 ? 0.64 : (cnt <= 55 ? 0.52 : (cnt <= 95 ? 0.44 : 0.38)));
+    const autoBesideScale = Math.max(0.30, Math.min(0.88, Math.min(S, 1.0) * baseSize));
+    const sizeCaps = { auto: effStyle === 'margins' ? 1.00 : autoBesideScale, tiny: 0.34, small: 0.50, medium: 0.72, large: 1.00 };
+    const reqScale = sizeCaps[reqSize] !== undefined ? sizeCaps[reqSize] : autoBesideScale;
 
     function visRectToPdf(x0, y0, x1, y1) {
       const pts = [xf.toPdf(x0, y0), xf.toPdf(x1, y0), xf.toPdf(x1, y1), xf.toPdf(x0, y1)];
@@ -22130,7 +22174,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const pr = visRectToPdf(x0, y0, x1, y1);
       const o = { x: pr.x, y: pr.y, width: pr.width, height: pr.height, borderColor, borderWidth: bw || 1.0 };
       if (fillColor) o.color = fillColor;
-      if (opacity !== undefined) { o.opacity = opacity; }
+      if (opacity !== undefined) o.opacity = opacity;
       page.drawRectangle(o);
     }
     function drawTriHalo(verts, cx, cy, pad, color, bw) {
@@ -22153,44 +22197,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     function escPdfStr(s) {
       return String(s).replace(/[^\x20-\x7E\n]/g, '-').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
     }
-    function getAnnotsArr(targetPage) {
-      const pg = targetPage || page;
-      let arr = pg.node.Annots();
-      if (!arr) { arr = pdfDoc.context.obj([]); pg.node.set(PDFName.of('Annots'), arr); }
+    function getAnnotsArr() {
+      let arr = page.node.Annots();
+      if (!arr) { arr = pdfDoc.context.obj([]); page.node.set(PDFName.of('Annots'), arr); }
       return arr;
     }
-    let linksAdded = 0;
-    function addLinkAnnot(targetPage, pdfRect, destArr, tooltip) {
-      const d = pdfDoc.context.obj({
-        Type: 'Annot',
-        Subtype: 'Link',
-        Rect: [pdfRect.x, pdfRect.y, pdfRect.x + pdfRect.width, pdfRect.y + pdfRect.height],
-        Border: [0, 0, 0],
-        H: PDFName.of('I'),
-        Dest: destArr,
-      });
-      if (tooltip) d.set(PDFName.of('Contents'), PDFString.of(String(tooltip).replace(/[^\x20-\x7E]/g, '-')));
-      getAnnotsArr(targetPage).push(pdfDoc.context.register(d));
-      linksAdded++;
-    }
-    function addStickyNote(vx, vy, title, contents, rgbArr, iconSz) {
-      const sz = Math.max(5.5, Math.min(16, iconSz || 12));
-      const pr = visRectToPdf(vx, vy, vx + sz, vy + sz);
-      const annotDict = pdfDoc.context.obj({
-        Type: 'Annot', Subtype: 'Text',
-        Rect: [pr.x, pr.y, pr.x + pr.width, pr.y + pr.height],
-        Name: 'Note',
-        T: PDFString.of(String(title).replace(/[^\x20-\x7E]/g, '-')),
-        Contents: PDFString.of(String(contents).replace(/[^\x20-\x7E\n]/g, '-')),
-        C: rgbArr, Open: false, F: PDFNumber.of(4),
-      });
-      getAnnotsArr(page).push(pdfDoc.context.register(annotDict));
-    }
+    // Always-visible (via /AP /N) AND draggable/resizable (/Subtype /FreeText) card on Page 1!
     function addMovableFreeText(cr, hdrLine, bodyLines, st, title, fullContents, kScale) {
       const pr = visRectToPdf(cr.x0, cr.y0, cr.x1, cr.y1);
       const w = cr.x1 - cr.x0, h = cr.y1 - cr.y0;
-      const hdrH = 11.5 * kScale, lineH = 7.9 * kScale, fsHdr = 6.2 * kScale, fsBody = 5.9 * kScale, fsRef = 5.5 * kScale;
-      const padX = 4.0 * kScale;
+      const hdrH = 10.6 * kScale, lineH = 7.4 * kScale, fsHdr = 5.9 * kScale, fsBody = 5.5 * kScale, fsRef = 5.2 * kScale;
+      const padX = 3.6 * kScale;
       const bc = st.borderc || st.c;
       const fc = st.fillc || st.c;
       const bg = st.bgc;
@@ -22203,17 +22220,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
       ops.push(`${bg[0].toFixed(3)} ${bg[1].toFixed(3)} ${bg[2].toFixed(3)} rg`);
       ops.push(`${bc[0].toFixed(3)} ${bc[1].toFixed(3)} ${bc[2].toFixed(3)} RG`);
-      ops.push(`${Math.max(0.5, 1.1 * kScale).toFixed(2)} w`);
+      ops.push(`${Math.max(0.45, 0.95 * kScale).toFixed(2)} w`);
       ops.push(`0 0 ${w.toFixed(2)} ${h.toFixed(2)} re B`);
       ops.push(`${fc[0].toFixed(3)} ${fc[1].toFixed(3)} ${fc[2].toFixed(3)} rg`);
       ops.push(`0 ${(h - hdrH).toFixed(2)} ${w.toFixed(2)} ${hdrH.toFixed(2)} re B`);
       ops.push('BT');
       ops.push(`${ht[0].toFixed(3)} ${ht[1].toFixed(3)} ${ht[2].toFixed(3)} rg`);
       ops.push(`/F2 ${fsHdr.toFixed(2)} Tf`);
-      ops.push(`${padX.toFixed(2)} ${(h - hdrH + 3.2 * kScale).toFixed(2)} Td`);
+      ops.push(`${padX.toFixed(2)} ${(h - hdrH + 2.9 * kScale).toFixed(2)} Td`);
       ops.push(`(${escPdfStr(hdrLine)}) Tj`);
       ops.push('ET');
-      let ty = h - hdrH - 7.8 * kScale;
+      let ty = h - hdrH - 7.1 * kScale;
       for (const ln of bodyLines) {
         const isRef = ln.startsWith('Ref:');
         const colArr = isRef ? bc : [0.08, 0.12, 0.18];
@@ -22244,51 +22261,27 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         Contents: PDFString.of(String(fullContents).replace(/[^\x20-\x7E\n]/g, '-')),
         DA: PDFString.of(`/Helv ${fsBody.toFixed(1)} Tf 0.08 0.12 0.18 rg`),
         C: bg,
-        BS: pdfDoc.context.obj({ W: Math.max(0.5, 1.1 * kScale), S: 'S' }),
+        BS: pdfDoc.context.obj({ W: Math.max(0.45, 0.95 * kScale), S: 'S' }),
         F: PDFNumber.of(4),
         AP: pdfDoc.context.obj({ N: apRef }),
       });
-      getAnnotsArr(page).push(pdfDoc.context.register(annotDict));
+      getAnnotsArr().push(pdfDoc.context.register(annotDict));
     }
 
-    // Reserve all CAD blocks so callouts & pills never cover design text
+    // Reserve all CAD blocks so notes/pills avoid hiding the design
     const occupied = [];
     for (const a of pdfData.amps) occupied.push({ x0: a.bbox.x0 - 2 * S, y0: a.bbox.y0 - 6 * S, x1: a.bbox.x1 + 2 * S, y1: a.bbox.y1 + 2 * S });
     for (const e of pdfData.eols) occupied.push({ x0: e.bbox.x0 - 2 * S, y0: e.bbox.y0 - 2 * S, x1: e.bbox.x1 + 2 * S, y1: e.bbox.y1 + 2 * S });
     for (const p of pdfData.power_supplies) occupied.push({ x0: p.bbox.x0 - 4 * S, y0: p.bbox.y0 - 2 * S, x1: p.bbox.x1 + 4 * S, y1: p.bbox.y1 + 10 * S });
     for (const l of (pdfData.shaded_les || [])) occupied.push({ x0: l.bbox.x0 - 1.5 * S, y0: l.bbox.y0 - 1.5 * S, x1: l.bbox.x1 + 1.5 * S, y1: l.bbox.y1 + 1.5 * S });
 
-    // Pick quietest corner for compact Page 1 5-Color Legend Ribbon
-    const legScale = Math.max(0.42, Math.min(1.0, Math.min(pw / 1450, ph / 1000)));
-    const legW = 860 * legScale, legH = 44 * legScale;
-    let legendOrigin = [18, 18];
-    if (cnt > 0) {
-      const margin = Math.max(14, 24 * legScale);
-      const cands = [
-        [margin, margin],
-        [pw - legW - margin, margin],
-        [margin, ph - legH - margin],
-        [pw - legW - margin, ph - legH - margin],
-      ];
-      const allObjs = [...pdfData.amps, ...pdfData.eols, ...pdfData.power_supplies, ...(pdfData.shaded_les || [])];
-      let bestHits = Infinity;
-      for (const [lx, ly] of cands) {
-        const hits = allObjs.filter((z) => {
-          const cx = (z.bbox.x0 + z.bbox.x1) / 2, cy = (z.bbox.y0 + z.bbox.y1) / 2;
-          return cx >= lx - 20 && cx <= lx + legW + 20 && cy >= ly - 20 && cy <= ly + legH + 20;
-        }).length;
-        if (hits < bestHits) { bestHits = hits; legendOrigin = [lx, ly]; }
-      }
-      occupied.push({ x0: legendOrigin[0] - 6, y0: legendOrigin[1] - 6, x1: legendOrigin[0] + legW + 6, y1: legendOrigin[1] + legH + 6 });
-    }
-
     function overlapsList(list, r, pad) {
       const x0 = r.x0 - pad, y0 = r.y0 - pad, x1 = r.x1 + pad, y1 = r.y1 + pad;
       return list.some((o) => x0 < o.x1 && x1 > o.x0 && y0 < o.y1 && y1 > o.y0);
     }
-    function pickSlot(bx0, by0, bx1, by1, w, h, prefer) {
+    function pickSlot(bx0, by0, bx1, by1, w, h, prefer, kScale) {
       const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
-      const gList = [10, 22, 38, 60, 88, 125, 170, 230, 300, 390, 500].map((g) => Math.max(6, g * Math.max(0.55, NS)));
+      const gList = [10, 22, 38, 60, 88, 125, 170, 230, 300, 390, 500].map((g) => Math.max(6, g * Math.max(0.55, kScale)));
       for (const gap of gList) {
         const cands = prefer === 'left'
           ? [[bx0 - gap - w, cy - h / 2], [cx - w / 2, by0 - gap - h], [cx - w / 2, by1 + gap], [bx1 + gap, cy - h / 2], [bx0 - gap - w, by0 - h], [bx0 - gap - w, by1]]
@@ -22300,7 +22293,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           if (!overlapsList(occupied, cand, 3)) return cand;
         }
       }
-      return { x0: Math.min(pw - w - 12, bx1 + 20 * NS), y0: Math.max(12, by0), x1: Math.min(pw - 12, bx1 + 20 * NS + w), y1: Math.max(12, by0) + h };
+      return { x0: Math.min(pw - w - 12, bx1 + 18 * kScale), y0: Math.max(12, by0), x1: Math.min(pw - 12, bx1 + 18 * kScale + w), y1: Math.max(12, by0) + h };
     }
 
     const usedPills = [];
@@ -22337,14 +22330,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return fcand;
     }
 
+    // Build structured callout entries
     const stackedCount = new Map();
-    const placed = [];
-    const bwBox = Math.max(0.85, 1.85 * Math.min(1.0, S));
-    const pillK = effStyle === 'atlas' ? Math.max(0.55, Math.min(1.0, S * 1.15)) : Math.max(0.52, Math.min(1.0, S));
-    const pillH = Math.max(5.8, 10.5 * pillK);
-    const pillFs = Math.max(3.8, 5.8 * pillK);
+    const entries = [];
+    const bwBox = Math.max(0.85, 1.8 * Math.min(1.0, S));
+    const pillK = effStyle === 'margins' ? Math.max(0.55, Math.min(1.0, S * 1.12)) : Math.max(0.48, Math.min(0.85, S * 0.85));
+    const pillH = Math.max(5.5, 10.0 * pillK);
+    const pillFs = Math.max(3.6, 5.6 * pillK);
+    const compactText = cnt > 55;
 
-    // Phase 1: Draw crisp 5-color highlights + numbered pills (+ optional on-map boxes) on Page 1
     callouts.forEach((c, ci) => {
       const tagNum = ci + 1;
       const tagStr = String(tagNum).padStart(cnt >= 100 ? 3 : 2, '0');
@@ -22353,273 +22347,254 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const b = c.bkind === 'EOL' ? eolC[c.idx] : (c.bkind === 'PS' ? psC[c.idx] : (leObj ? leObj.bbox : ampC[c.idx]));
       if (!b) return;
 
-      const padTop = c.bkind === 'EOL' ? Math.max(1.2, 2.5 * S) : (c.bkind === 'LE' ? Math.max(1.2, 2.0 * S) : Math.max(2.5, 7.5 * S));
-      const padSide = c.bkind === 'LE' ? Math.max(1.2, 2.0 * S) : Math.max(1.2, 2.5 * S);
+      const padTop = c.bkind === 'EOL' ? Math.max(1.2, 2.4 * S) : (c.bkind === 'LE' ? Math.max(1.2, 2.0 * S) : Math.max(2.4, 7.2 * S));
+      const padSide = c.bkind === 'LE' ? Math.max(1.2, 2.0 * S) : Math.max(1.2, 2.4 * S);
       const bkey = `${c.bkind}:${c.idx}`;
       const stackIdx = stackedCount.get(bkey) || 0;
       stackedCount.set(bkey, stackIdx + 1);
-      const offB = stackIdx * Math.max(1.5, 2.8 * S);
+      const offB = stackIdx * Math.max(1.4, 2.6 * S);
       const br = { x0: b.x0 - padSide - offB, y0: b.y0 - padTop - offB, x1: b.x1 + padSide + offB, y1: b.y1 + padSide + offB };
 
       const dev = c.items[0].device;
       const worst = c.items.some((x) => x.status === 'FAIL') ? 'FAIL' : 'WARN';
-      const raw = [`#${tagStr}  [${st.label}] ${dev} (${c.bkind} #${String(c.idx).padStart(2, '0')}) - ${worst} (${c.items.length} issue${c.items.length > 1 ? 's' : ''})`, `Ref: ${c.items[0].excel_loc}`];
+      const raw = [
+        compactText
+          ? `#${tagStr} [${st.label}] ${dev} (${c.items.length})`
+          : `#${tagStr} [${st.label}] ${dev} (${c.bkind} #${String(c.idx).padStart(2, '0')}) - ${worst} (${c.items.length})`,
+        `Ref: ${c.items[0].excel_loc}`,
+      ];
       for (const it of c.items) {
-        if (it.field === 'Non-Tap / Amp-Port EOL') { raw.push(`- [${it.status}] ${it.pdf}`); raw.push(`  ${it.action}`); }
-        else if (it.category === 'SHADED_LE') { raw.push(`- [FAIL] ${it.pdf}: ${it.message}`); raw.push(`  Fix: ${it.action}`); }
-        else { raw.push(`- [${it.status}] ${it.field}: Excel=${it.excel} | PDF=${it.pdf} (${it.delta})`); if (c.cgrp !== 'AMP' && it.action !== 'None') raw.push(`  Fix: ${it.action}`); }
+        if (it.field === 'Non-Tap / Amp-Port EOL') {
+          raw.push(`- [${it.status}] ${it.pdf}`);
+          if (!compactText) raw.push(`  ${it.action}`);
+        } else if (it.category === 'SHADED_LE') {
+          raw.push(`- [FAIL] ${it.pdf} - Replace w/ hollow LE`);
+        } else if (compactText) {
+          raw.push(`- ${it.field}: Ex=${it.excel} | PDF=${it.pdf} (${it.delta})`);
+        } else {
+          raw.push(`- [${it.status}] ${it.field}: Excel=${it.excel} | PDF=${it.pdf} (${it.delta})`);
+          if (c.cgrp !== 'AMP' && it.action !== 'None') raw.push(`  Fix: ${it.action}`);
+        }
       }
-      const hdrLine = raw[0];
-      const bodyLines = wrapLines(raw.slice(1), 54);
 
-      // Highlight actual error geometry in exact category color
+      // 1. Highlight actual error geometry in exact 5-color frame (green triangle halo for shaded LEs!)
       if (leObj && leObj.verts && leObj.verts.length === 3) {
-        // Soft green triangle halo + crisp box frame around shaded LE
         drawBox(br.x0, br.y0, br.x1, br.y1, st.stroke, st.fill, Math.max(0.85, 1.5 * S), 0.14);
         drawTriHalo(leObj.verts, leObj.cx, leObj.cy, Math.max(1.2, 2.2 * S), st.stroke, Math.max(1.0, 2.0 * S));
       } else {
         drawBox(br.x0, br.y0, br.x1, br.y1, st.stroke, null, bwBox);
       }
 
-      // High-contrast, non-overlapping numbered #NN pill tag
+      // 2. Non-overlapping high-contrast #NN pill badge right on the block
       const pillW = Math.max(7.6, (tagStr.length * 3.8 + 4.4) * pillK);
       const pill = pickPillSlot(br, pillW, pillH, c.cgrp);
       drawBox(pill.x0, pill.y0, pill.x1, pill.y1, st.stroke, st.fill, 0.55);
       drawTxt(pill.x0 + 1.9 * pillK, pill.y1 - 2.1 * pillK, tagStr, pillFs, st.htxt, true);
 
-      const pillPdfRect = visRectToPdf(pill.x0, pill.y0, pill.x1, pill.y1);
-      const blockPdfRect = visRectToPdf(br.x0, br.y0, br.x1, br.y1);
+      entries.push({ tagNum, tagStr, cgrp: c.cgrp, st, dev, br, raw, hdrLine: raw[0], bodyRaw: raw.slice(1) });
+    });
 
-      if (effStyle === 'sticky') {
-        const iconSz = Math.max(6.0, Math.min(13.0, 12.0 * Math.max(0.50, S * 1.15)));
-        addStickyNote(pill.x1 + 0.8, pill.y0, `#${tagStr} ${st.label} ${dev}`, raw.join('\n'), st.c, iconSz);
-      } else if (effStyle === 'movable' || effStyle === 'static') {
-        const lines = [hdrLine, ...bodyLines];
-        const boxW = Math.max(195, Math.min(285, Math.max(hdrLine.length * 3.85, ...bodyLines.map((l) => l.length * 3.75)) + 16)) * NS;
-        const boxH = (11.5 + 7 + (lines.length - 1) * 7.9 + 2) * NS;
-        const cr = pickSlot(br.x0, br.y0, br.x1, br.y1, boxW, boxH, (c.cgrp === 'VOLTAGE' || c.cgrp === 'LE') ? 'left' : 'right');
+    const cntBy = (k) => entries.filter((p) => p.cgrp === k).length;
+    const nA = cntBy('AMP'), nV = cntBy('VOLTAGE'), nS = cntBy('SPLICE'), nE = cntBy('EOL'), nL = cntBy('LE');
+    const baseName = (srcName || 'MAP').replace(/\.pdf$/i, '');
+
+    let usedScale = reqScale;
+    let finalStyle = effStyle;
+
+    // 3. Place ALL 5-color notes ON PAGE 1 ONLY (ZERO extra pages!)
+    if (effStyle === 'margins' && marginBands.length && entries.length) {
+      // Full-width sleek 5-color Legend Banner across very top of Page 1
+      const legScale = Math.max(0.50, Math.min(1.0, pw / 1600));
+      const lx0 = pageM, ly0 = pageM, lw = pw - pageM * 2, lh = legTopH;
+      drawBox(lx0, ly0, lx0 + lw, ly0 + lh, DARK, rgb(0.99, 0.99, 1), 1.3);
+      drawBox(lx0, ly0, lx0 + lw, ly0 + lh * 0.48, DARK, DARK, 0.5);
+      drawTxt(lx0 + 10, ly0 + lh * 0.34,
+        `${baseName}  -  ${entries.length} ISSUE NOTES (ALL ON SAME PAGE | MATCH # TAG TO COLOR CARD BELOW/ABOVE | DRAG ANY CARD)`,
+        Math.min(10.5, 8.8 * legScale), WHITE, true);
+      const by = ly0 + lh * 0.60;
+      const sw = 14 * legScale, sh = Math.min(11, lh * 0.28);
+      [
+        ['AMP',     `BLUE = AMP (${nA})`, 12],
+        ['VOLTAGE', `YELLOW = Voltage/PS (${nV})`, 200],
+        ['SPLICE',  `PINK = FM902T/B Splice (${nS})`, 430],
+        ['EOL',     `RED = EOL (${nE})`, 690],
+        ['LE',      `GREEN = Shaded LE (${nL})`, 870],
+      ].forEach(([k, lbl, ox]) => {
+        drawBox(lx0 + ox * legScale, by, lx0 + ox * legScale + sw, by + sh, STYLE[k].stroke, STYLE[k].fill, 0.6);
+        drawTxt(lx0 + ox * legScale + sw + 5, by + sh * 0.80, lbl, Math.min(9.5, 8.0 * legScale), STYLE[k].stroke, true);
+      });
+
+      const secTitles = {
+        AMP: `AMP ISSUES (${nA}) - BLUE`,
+        VOLTAGE: `VOLTAGE / PS (${nV}) - YELLOW`,
+        SPLICE: `FM902T/B SPLICE (${nS}) - PINK`,
+        EOL: `EOL ISSUES (${nE}) - RED`,
+        LE: `SHADED LE (${nL}) - GREEN`,
+      };
+
+      // Auto-solve the LARGEST readable card scale k that packs ALL entries inside Page 1's empty margins!
+      function tryPack(k) {
+        const cardWBase = 260 * k;
+        const gx = Math.max(4, 9 * k);
+        const gy = Math.max(3, 6 * k);
+        const hdrH = 10.6 * k, lineH = 7.4 * k, padBot = 4.0 * k;
+        const secH = 13.5 * k;
+        const maxChars = Math.max(36, Math.floor((cardWBase - 12 * k) / (3.40 * k)));
+
+        // Prepare columns per band
+        const cols = [];
+        for (const bd of marginBands) {
+          const bw = bd.x1 - bd.x0;
+          const nCols = Math.max(1, Math.floor((bw + gx) / (cardWBase + gx)));
+          const actualW = (bw - (nCols - 1) * gx) / nCols;
+          for (let ci = 0; ci < nCols; ci++) {
+            cols.push({ x0: bd.x0 + ci * (actualW + gx), w: actualW, y: bd.y0, yMax: bd.y1 });
+          }
+        }
+        if (!cols.length) return null;
+
+        const placements = [];
+        const headers = [];
+        let ci = 0, lastGrp = null;
+        for (const en of entries) {
+          const bodyLines = wrapLines(en.bodyRaw, maxChars);
+          const cardH = hdrH + bodyLines.length * lineH + padBot;
+          const needHdr = en.cgrp !== lastGrp;
+          const totalNeed = cardH + (needHdr ? secH + gy : 0);
+
+          while (ci < cols.length && (cols[ci].y + totalNeed > cols[ci].yMax)) ci++;
+          if (ci >= cols.length) return null;
+          const col = cols[ci];
+          if (needHdr) {
+            headers.push({ x0: col.x0, y0: col.y, x1: col.x0 + col.w, y1: col.y + secH, cgrp: en.cgrp, title: secTitles[en.cgrp] || en.cgrp });
+            col.y += secH + gy * 0.7;
+            lastGrp = en.cgrp;
+          }
+          const maxHdr = Math.max(24, Math.floor((col.w - 8 * k) / (3.35 * k)));
+          const hTxt = en.hdrLine.length > maxHdr ? en.hdrLine.slice(0, maxHdr - 2) + '..' : en.hdrLine;
+          placements.push({ en, cr: { x0: col.x0, y0: col.y, x1: col.x0 + col.w, y1: col.y + cardH }, hTxt, bodyLines });
+          col.y += cardH + gy;
+        }
+        return { k, placements, headers };
+      }
+
+      let packed = null;
+      const kTop = Math.min(1.00, reqScale);
+      for (let k = kTop; k >= 0.30; k = Math.round((k - 0.02) * 100) / 100) {
+        packed = tryPack(k);
+        if (packed) break;
+      }
+      if (!packed) {
+        // Ultra-compact fallback so all cards STILL stay on Page 1
+        packed = tryPack(0.28);
+      }
+
+      if (packed) {
+        usedScale = packed.k;
+        for (const hd of packed.headers) {
+          const st = STYLE[hd.cgrp];
+          drawBox(hd.x0, hd.y0, hd.x1, hd.y1, st.stroke, st.bg, Math.max(0.6, 1.0 * packed.k));
+          drawBox(hd.x0, hd.y0, hd.x0 + Math.max(3, 5 * packed.k), hd.y1, st.stroke, st.fill, 0.3);
+          drawTxt(hd.x0 + Math.max(6, 9 * packed.k), hd.y1 - 3.6 * packed.k, hd.title, Math.max(4.0, 6.2 * packed.k), st.stroke, true);
+        }
+        for (const pl of packed.placements) {
+          addMovableFreeText(pl.cr, pl.hTxt, pl.bodyLines, pl.en.st, `#${pl.en.tagStr} ${pl.en.st.label} ${pl.en.dev}`, pl.en.raw.join('\n'), packed.k);
+        }
+      } else {
+        // Absolute last-resort fallback (e.g. gigantic count on tiny sheet): draw beside-block
+        finalStyle = 'movable';
+      }
+    }
+
+    if (finalStyle === 'movable' || finalStyle === 'static') {
+      const k = Math.min(reqScale, 0.90);
+      usedScale = k;
+      // Reserve quietest corner for compact 5-color Legend Ribbon
+      const legScale = Math.max(0.42, Math.min(0.95, Math.min(pw / 1450, ph / 1000)));
+      const legW = 860 * legScale, legH = 42 * legScale;
+      let legendOrigin = [16, 16];
+      if (entries.length) {
+        const cands = [
+          [16, 16], [pw - legW - 16, 16],
+          [16, ph - legH - 16], [pw - legW - 16, ph - legH - 16],
+        ];
+        const allObjs = [...pdfData.amps, ...pdfData.eols, ...pdfData.power_supplies, ...(pdfData.shaded_les || [])];
+        let bestHits = Infinity;
+        for (const [lx, ly] of cands) {
+          const hits = allObjs.filter((z) => {
+            const cx = (z.bbox.x0 + z.bbox.x1) / 2, cy = (z.bbox.y0 + z.bbox.y1) / 2;
+            return cx >= lx - 16 && cx <= lx + legW + 16 && cy >= ly - 16 && cy <= ly + legH + 16;
+          }).length;
+          if (hits < bestHits) { bestHits = hits; legendOrigin = [lx, ly]; }
+        }
+        occupied.push({ x0: legendOrigin[0] - 6, y0: legendOrigin[1] - 6, x1: legendOrigin[0] + legW + 6, y1: legendOrigin[1] + legH + 6 });
+      }
+
+      for (const en of entries) {
+        const bodyLines = wrapLines(en.bodyRaw, 50);
+        const lines = [en.hdrLine, ...bodyLines];
+        const boxW = Math.max(175, Math.min(255, Math.max(en.hdrLine.length * 3.65, ...bodyLines.map((l) => l.length * 3.55)) + 14)) * k;
+        const boxH = (10.6 + 6 + (lines.length - 1) * 7.4 + 2) * k;
+        const cr = pickSlot(en.br.x0, en.br.y0, en.br.x1, en.br.y1, boxW, boxH, (en.cgrp === 'VOLTAGE' || en.cgrp === 'LE') ? 'left' : 'right', k);
         occupied.push(cr);
 
-        const bcx = (br.x0 + br.x1) / 2, bcy = (br.y0 + br.y1) / 2;
+        const bcx = (en.br.x0 + en.br.x1) / 2, bcy = (en.br.y0 + en.br.y1) / 2;
         const ccx = (cr.x0 + cr.x1) / 2, ccy = (cr.y0 + cr.y1) / 2;
         let ax, ay, tx, ty;
         if (Math.abs(ccx - bcx) >= Math.abs(ccy - bcy)) {
-          ax = ccx > bcx ? cr.x0 : cr.x1; ay = Math.max(cr.y0 + 6 * NS, Math.min(cr.y1 - 6 * NS, bcy));
-          tx = ccx > bcx ? br.x1 : br.x0; ty = bcy;
+          ax = ccx > bcx ? cr.x0 : cr.x1; ay = Math.max(cr.y0 + 5 * k, Math.min(cr.y1 - 5 * k, bcy));
+          tx = ccx > bcx ? en.br.x1 : en.br.x0; ty = bcy;
         } else {
-          ax = Math.max(cr.x0 + 10 * NS, Math.min(cr.x1 - 10 * NS, bcx)); ay = ccy > bcy ? cr.y0 : cr.y1;
-          tx = bcx; ty = ccy > bcy ? br.y1 : br.y0;
+          ax = Math.max(cr.x0 + 8 * k, Math.min(cr.x1 - 8 * k, bcx)); ay = ccy > bcy ? cr.y0 : cr.y1;
+          tx = bcx; ty = ccy > bcy ? en.br.y1 : en.br.y0;
         }
         const pA = xf.toPdf(ax, ay), pT = xf.toPdf(tx, ty);
-        page.drawLine({ start: { x: pA[0], y: pA[1] }, end: { x: pT[0], y: pT[1] }, thickness: Math.max(0.55, 1.25 * NS), color: st.stroke });
-        page.drawCircle({ x: pT[0], y: pT[1], size: Math.max(1.2, 2.4 * NS), color: st.stroke });
+        page.drawLine({ start: { x: pA[0], y: pA[1] }, end: { x: pT[0], y: pT[1] }, thickness: Math.max(0.5, 1.15 * k), color: en.st.stroke });
+        page.drawCircle({ x: pT[0], y: pT[1], size: Math.max(1.1, 2.2 * k), color: en.st.stroke });
 
-        if (effStyle === 'movable') {
-          addMovableFreeText(cr, hdrLine, bodyLines, st, `#${tagStr} ${st.label} ${dev}`, raw.join('\n'), NS);
+        if (finalStyle === 'movable') {
+          addMovableFreeText(cr, en.hdrLine, bodyLines, en.st, `#${en.tagStr} ${en.st.label} ${en.dev}`, en.raw.join('\n'), k);
         } else {
-          drawBox(cr.x0, cr.y0, cr.x1, cr.y1, st.stroke, st.bg, Math.max(0.5, 1.2 * NS));
-          drawBox(cr.x0, cr.y0, cr.x1, cr.y0 + 11.5 * NS, st.stroke, st.fill, 0.5);
-          drawTxt(cr.x0 + 4.0 * NS, cr.y0 + 8.3 * NS, hdrLine, 6.2 * NS, st.htxt, true);
-          let yy = cr.y0 + 20.5 * NS;
+          drawBox(cr.x0, cr.y0, cr.x1, cr.y1, en.st.stroke, en.st.bg, Math.max(0.45, 1.0 * k));
+          drawBox(cr.x0, cr.y0, cr.x1, cr.y0 + 10.6 * k, en.st.stroke, en.st.fill, 0.45);
+          drawTxt(cr.x0 + 3.6 * k, cr.y0 + 7.7 * k, en.hdrLine, 5.9 * k, en.st.htxt, true);
+          let yy = cr.y0 + 18.2 * k;
           for (const ln of bodyLines) {
             const isRef = ln.startsWith('Ref:');
-            drawTxt(cr.x0 + 4.0 * NS, yy, ln, (isRef ? 5.5 : 5.9) * NS, isRef ? st.stroke : DARK, isRef);
-            yy += 7.9 * NS;
+            drawTxt(cr.x0 + 3.6 * k, yy, ln, (isRef ? 5.2 : 5.5) * k, isRef ? en.st.stroke : DARK, isRef);
+            yy += 7.4 * k;
           }
         }
       }
-      // Note: In 'atlas' mode, Page 1 stays ultra-clean (0 boxes hiding CAD!) — full readable cards live on Pages 2+ with bi-directional click links!
 
-      const cardBody = wrapLines(raw.slice(1), 72);
-      placed.push({
-        num: tagNum, tagStr, cgrp: c.cgrp, bkind: c.bkind, idx: c.idx,
-        device: dev, worst, count: c.items.length, ex_ref: c.items[0].excel_loc,
-        cardHdr: `#${tagStr}  ${dev}`,
-        cardSub: `${st.label} | ${c.bkind} #${String(c.idx).padStart(2, '0')} | ${worst} (${c.items.length} issue${c.items.length > 1 ? 's' : ''})`,
-        cardLines: cardBody,
-        pillPdfRect, blockPdfRect,
-      });
-    });
-
-    // Phase 2: Sleek 5-Color Legend Ribbon on Page 1 (works on ANY PDF size!)
-    const cntBy = (k) => placed.filter((p) => p.cgrp === k).length;
-    const nA = cntBy('AMP'), nV = cntBy('VOLTAGE'), nS = cntBy('SPLICE'), nE = cntBy('EOL'), nL = cntBy('LE');
-    if (placed.length) {
-      const base = (srcName || 'MAP').replace(/\.pdf$/i, '');
-      const [lx, ly] = legendOrigin;
-      const topH = 19 * legScale;
-      drawBox(lx, ly, lx + legW, ly + legH, DARK, rgb(0.99, 0.99, 1), Math.max(0.8, 1.4 * legScale));
-      drawBox(lx, ly, lx + legW, ly + topH, DARK, DARK, 0.5);
-      const hintTxt = effStyle === 'atlas'
-        ? 'CLICK ANY # TAG TO OPEN FULL REASON CARD (PAGES 2+)'
-        : (effStyle === 'movable' ? 'DRAG ANY BOX | CLICK # TAG FOR REASON CARDS (PAGES 2+)' : 'CLICK # TAG FOR FULL REASON CARDS (PAGES 2+)');
-      drawTxt(lx + 9 * legScale, ly + 13.0 * legScale, `${base}  -  ${placed.length} ISSUE TAGS  |  ${hintTxt}`, 8.1 * legScale, WHITE, true);
-      const items = [
-        ['AMP', `BLUE=AMP (${nA})`, 10],
-        ['VOLTAGE', `YELLOW=Volt/PS (${nV})`, 160],
-        ['SPLICE', `PINK=FM902T/B (${nS})`, 345],
-        ['EOL', `RED=EOL (${nE})`, 530],
-        ['LE', `GREEN=Shaded LE (${nL})`, 672],
-      ];
-      const by = ly + topH + 6.5 * legScale;
-      for (const [k, lbl, offX] of items) {
-        drawBox(lx + offX * legScale, by, lx + (offX + 13) * legScale, by + 10 * legScale, STYLE[k].stroke, STYLE[k].fill, 0.6);
-        drawTxt(lx + (offX + 17) * legScale, by + 8.0 * legScale, lbl, 7.6 * legScale, STYLE[k].stroke, true);
+      if (entries.length) {
+        const [lx, ly] = legendOrigin;
+        const topH = 18 * legScale;
+        drawBox(lx, ly, lx + legW, ly + legH, DARK, rgb(0.99, 0.99, 1), Math.max(0.8, 1.3 * legScale));
+        drawBox(lx, ly, lx + legW, ly + topH, DARK, DARK, 0.5);
+        const hint = finalStyle === 'movable' ? 'SAME PAGE | DRAG/MOVE ANY NOTE BOX' : 'SAME PAGE | AUTO-SIZED PRINT-READY NOTES';
+        drawTxt(lx + 9 * legScale, ly + 12.6 * legScale, `${baseName}  -  ${entries.length} ISSUE NOTES  |  ${hint}`, 8.0 * legScale, WHITE, true);
+        const by = ly + topH + 6.0 * legScale;
+        [
+          ['AMP', `BLUE=AMP (${nA})`, 10],
+          ['VOLTAGE', `YELLOW=Volt/PS (${nV})`, 160],
+          ['SPLICE', `PINK=FM902T/B (${nS})`, 345],
+          ['EOL', `RED=EOL (${nE})`, 530],
+          ['LE', `GREEN=Shaded LE (${nL})`, 672],
+        ].forEach(([k2, lbl, ox]) => {
+          drawBox(lx + ox * legScale, by, lx + (ox + 13) * legScale, by + 10 * legScale, STYLE[k2].stroke, STYLE[k2].fill, 0.6);
+          drawTxt(lx + (ox + 17) * legScale, by + 7.8 * legScale, lbl, 7.5 * legScale, STYLE[k2].stroke, true);
+        });
       }
-    }
-
-    // Phase 3: Paginated Unrotated 5-Color Reason Cards Atlas (Pages 2+) with Bi-Directional Click Links!
-    const atlasPages = [];
-    if (placed.length) {
-      const base = (srcName || 'MAP').replace(/\.pdf$/i, '');
-      const aW = 1400, aH = 990;
-      const mX = 28, topBarH = 54, botBarH = 24, gap = 18;
-      const colCount = 3;
-      const colW = (aW - mX * 2 - gap * (colCount - 1)) / colCount;
-      const startY = aH - 22 - topBarH - 14;
-      const minY = 20 + botBarH + 10;
-
-      const secTitles = {
-        AMP: `AMP SIGNAL & NAMING ISSUES (${nA}) - BLUE`,
-        VOLTAGE: `VOLTAGE & POWER SUPPLY ISSUES (${nV}) - YELLOW`,
-        SPLICE: `FM902T / FM902B SPLICE CODE ISSUES (${nS}) - PINK`,
-        EOL: `EOL SIGNAL & VALUE ISSUES (${nE}) - RED`,
-        LE: `SHADED / HATCHED LE SYMBOL ERRORS (${nL}) - GREEN`,
-      };
-
-      let curP = null, col = 0, curY = 0;
-      function newAtlasPage() {
-        curP = pdfDoc.addPage([aW, aH]);
-        atlasPages.push(curP);
-        // Header banner
-        curP.drawRectangle({ x: 0, y: aH - topBarH - 14, width: aW, height: topBarH + 14, color: DARK });
-        curP.drawText(`${base}  -  QA REASON CARDS ATLAS`.replace(/[^\x20-\x7E]/g, '-'), { x: mX, y: aH - 34, size: 15, font: fontBold, color: WHITE });
-        curP.drawText('Issues Only  |  Click "< MAP" on any card to jump straight back to that exact spot on Page 1', { x: mX, y: aH - 52, size: 8.8, font: fontReg, color: rgb(0.80, 0.85, 0.92) });
-        // 5-color count pills on header right
-        let px = aW - mX;
-        const pills = [
-          ['LE', `GREEN LE: ${nL}`, 106],
-          ['EOL', `RED EOL: ${nE}`, 96],
-          ['SPLICE', `PINK SPLICE: ${nS}`, 114],
-          ['VOLTAGE', `YELLOW VOLT: ${nV}`, 118],
-          ['AMP', `BLUE AMP: ${nA}`, 100],
-        ];
-        for (const [k, txt, bw] of pills) {
-          px -= bw;
-          curP.drawRectangle({ x: px, y: aH - 48, width: bw, height: 22, color: STYLE[k].fill, borderColor: WHITE, borderWidth: 0.6 });
-          curP.drawText(txt, { x: px + 9, y: aH - 40.5, size: 8.2, font: fontBold, color: STYLE[k].htxt });
-          px -= 8;
-        }
-        // Subtle footer rule
-        curP.drawRectangle({ x: 0, y: 0, width: aW, height: botBarH + 12, color: rgb(0.95, 0.97, 0.99) });
-        col = 0;
-        curY = startY;
-      }
-      function nextColOrPage(needH) {
-        if (curY - needH >= minY) return;
-        col++;
-        if (col >= colCount) newAtlasPage();
-        else curY = startY;
-      }
-
-      newAtlasPage();
-      let lastGrp = null;
-      const lineH = 10.2;
-      const hdrH = 22;
-      const subH = 13;
-
-      for (const item of placed) {
-        const st = STYLE[item.cgrp] || STYLE.AMP;
-        const cardH = hdrH + subH + item.cardLines.length * lineH + 11;
-        const needSecBar = item.cgrp !== lastGrp;
-        const secBarH = 24;
-        nextColOrPage(cardH + (needSecBar ? secBarH + 6 : 0));
-
-        const x0 = mX + col * (colW + gap);
-        if (needSecBar) {
-          curP.drawRectangle({ x: x0, y: curY - secBarH, width: colW, height: secBarH, color: st.bg, borderColor: st.stroke, borderWidth: 1.4 });
-          curP.drawRectangle({ x: x0, y: curY - secBarH, width: 6, height: secBarH, color: st.fill });
-          curP.drawText(secTitles[item.cgrp] || item.cgrp, { x: x0 + 13, y: curY - 15.5, size: 8.8, font: fontBold, color: st.stroke });
-          curY -= secBarH + 8;
-          lastGrp = item.cgrp;
-        }
-
-        const cardTop = curY;
-        const cardBot = curY - cardH;
-        // Card body & colored border
-        curP.drawRectangle({ x: x0, y: cardBot, width: colW, height: cardH, color: st.bg, borderColor: st.stroke, borderWidth: 1.1 });
-        // Colored header strip
-        curP.drawRectangle({ x: x0, y: cardTop - hdrH, width: colW, height: hdrH, color: st.fill, borderColor: st.stroke, borderWidth: 0.6 });
-        const maxHdrChars = 48;
-        const hTxt = item.cardHdr.length > maxHdrChars ? item.cardHdr.slice(0, maxHdrChars - 1) + '...' : item.cardHdr;
-        curP.drawText(hTxt.replace(/[^\x20-\x7E]/g, '-'), { x: x0 + 8, y: cardTop - 14.5, size: 8.6, font: fontBold, color: st.htxt });
-
-        // Clickable "< MAP" pill button on right of card header -> jumps back to exact error on Page 1!
-        const btnW = 54, btnH = 14;
-        const bx = x0 + colW - btnW - 6, by = cardTop - hdrH + 4;
-        curP.drawRectangle({ x: bx, y: by, width: btnW, height: btnH, color: WHITE, borderColor: st.stroke, borderWidth: 0.8 });
-        curP.drawText('< MAP', { x: bx + 11, y: by + 4.2, size: 7.4, font: fontBold, color: st.stroke });
-
-        const mapPad = Math.max(95, 175 * S);
-        const br = item.blockPdfRect;
-        const fitRect = [
-          PDFName.of('FitR'),
-          PDFNumber.of(Math.max(0, br.x - mapPad)),
-          PDFNumber.of(Math.max(0, br.y - mapPad)),
-          PDFNumber.of(br.x + br.width + mapPad),
-          PDFNumber.of(br.y + br.height + mapPad),
-        ];
-        addLinkAnnot(curP, { x: bx, y: by, width: btnW, height: btnH }, [page0Ref, ...fitRect], `Jump to ${item.device} on Map`);
-
-        // Clickable link FROM Page 1 #NN pill (+ block frame in atlas mode) -> straight to this exact Reason Card!
-        const cardDest = [curP.ref, PDFName.of('XYZ'), PDFNumber.of(Math.max(0, x0 - 18)), PDFNumber.of(Math.min(aH, cardTop + 26)), zoomNull];
-        addLinkAnnot(page, item.pillPdfRect, cardDest, `Open #${item.tagStr} ${st.label}: ${item.device}`);
-        if (effStyle === 'atlas') {
-          addLinkAnnot(page, item.blockPdfRect, cardDest, `Open #${item.tagStr} ${st.label}: ${item.device}`);
-        }
-
-        // Sub-meta bar
-        curP.drawRectangle({ x: x0 + 0.5, y: cardTop - hdrH - subH, width: colW - 1, height: subH, color: WHITE });
-        curP.drawText(item.cardSub.replace(/[^\x20-\x7E]/g, '-'), { x: x0 + 8, y: cardTop - hdrH - 9.2, size: 6.7, font: fontBold, color: MUTED });
-
-        // Crisp body reason lines
-        let ty = cardTop - hdrH - subH - 10;
-        for (const ln of item.cardLines) {
-          const isRef = ln.startsWith('Ref:');
-          const isFix = ln.trim().startsWith('Fix:');
-          curP.drawText(ln.replace(/[^\x20-\x7E]/g, '-'), {
-            x: x0 + (isFix ? 14 : 8),
-            y: ty,
-            size: isRef ? 7.0 : 7.3,
-            font: (isRef || isFix) ? fontBold : fontReg,
-            color: isRef ? st.stroke : DARK,
-          });
-          ty -= lineH;
-        }
-
-        curY = cardBot - 8;
-      }
-
-      // Stamp page numbers on all Atlas pages
-      const totPages = pdfDoc.getPageCount();
-      atlasPages.forEach((ap, i) => {
-        ap.drawText(`Page ${i + 2} of ${totPages}  |  ${base} QA Reason Cards Atlas  |  Total Error Tags: ${placed.length}`, { x: mX, y: 12, size: 7.8, font: fontBold, color: MUTED });
-        // Clickable "Back to Full Map (Page 1)" footer link
-        const bkX = aW - mX - 150;
-        ap.drawRectangle({ x: bkX, y: 7, width: 150, height: 18, color: DARK });
-        ap.drawText('< BACK TO FULL MAP (P1)', { x: bkX + 14, y: 13, size: 7.5, font: fontBold, color: WHITE });
-        addLinkAnnot(ap, { x: bkX, y: 7, width: 150, height: 18 }, [page0Ref, PDFName.of('Fit')], 'Return to full CAD map');
-      });
     }
 
     const effectiveInfo = {
-      style: effStyle,
-      noteScale: Math.round(NS * 100) / 100,
+      style: finalStyle,
+      noteScale: Math.round(usedScale * 100) / 100,
       plotScale: Math.round(S * 100) / 100,
       callouts: cnt,
-      pages: pdfDoc.getPageCount(),
-      atlasPages: atlasPages.length,
-      linksAdded,
+      pages: pdfDoc.getPageCount(), // ALWAYS same page count as input (1 page!)
+      marginBands: marginBands.length,
     };
     const bytes = await pdfDoc.save();
     bytes.__noteInfo = effectiveInfo;
@@ -22796,7 +22771,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const sizeMode = $('opt-size') ? $('opt-size').value : 'auto';
       const rep = window.LodeShxQA.runQa(pdfData, actData, tapData);
       const outBytes = await window.LodeShxQA.annotatePdfWithFindings(pdfData, rep, pdfFile.name, { styleMode, sizeMode });
-      const ni = outBytes.__noteInfo || { style: styleMode, noteScale: pdfData.scale || 1, plotScale: pdfData.scale || 1, atlasPages: 0, pages: 1, linksAdded: 0 };
+      const ni = outBytes.__noteInfo || { style: styleMode, noteScale: pdfData.scale || 1, plotScale: pdfData.scale || 1, pages: 1 };
       const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
 
       if (lastPdfUrl) URL.revokeObjectURL(lastPdfUrl);
@@ -22814,7 +22789,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const blocksBy = (grp) => new Set(rep.findings.filter((f) => f.status !== 'PASS' && f.color_group === grp && f.block_idx).map((f) => `${f.block_kind}:${f.block_idx}`)).size;
 
       $('res-title').textContent = `QA Complete — ${pdfFile.name}`;
-      $('res-sub').textContent = `Completed in ${elapsed}s · Plot scale ${ni.plotScale}× · Mode: ${ni.style} (${ni.pages} page${ni.pages > 1 ? 's' : ''}, ${ni.linksAdded || 0} clickable links) · ${s.amp_blocks} AMPs, ${s.eol_blocks} EOLs, ${s.ps_boxes} PS, ${s.le_count || 0} LEs (${s.le_shaded_count || 0} shaded)` + (tapData ? ` · ${tapData.taps.length} tap rows` : ' · No tap sheet loaded');
+      $('res-sub').textContent = `Completed in ${elapsed}s · Single page (${ni.pages} pg) · Plot scale ${ni.plotScale}× · Note style: ${ni.style} (${ni.noteScale}×) · ${s.amp_blocks} AMPs, ${s.eol_blocks} EOLs, ${s.ps_boxes} PS, ${s.le_count || 0} LEs (${s.le_shaded_count || 0} shaded)` + (tapData ? ` · ${tapData.taps.length} tap rows` : ' · No tap sheet loaded');
 
       $('kpis').innerHTML = `
         <div class="kpi"><div class="lbl">Total Checks</div><div class="val">${s.total}</div></div>
@@ -22832,7 +22807,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       renderTable();
       $('results').style.display = 'block';
       setStep(3);
-      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items (incl. ${s.le_shaded_count || 0} GREEN shaded LEs). Download the ${ni.pages}-page 5-Color Error PDF below.`);
+      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items (incl. ${s.le_shaded_count || 0} GREEN shaded LEs). All notes placed on Page 1 (${ni.noteScale}× scale, no extra pages).`);
       $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       console.error(err);
