@@ -181,7 +181,7 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#15803d;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v5.1</span></h1>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#15803d;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v5.2</span></h1>
     <p>100% Offline &middot; Single-Page 5-Color QA PDF &middot; Click Any Error to Pop Up Note &middot; No JSON / No Extra Pages</p>
   </div>
   <div class="legend">
@@ -21635,8 +21635,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (val === null || val === undefined) return '';
     let s = String(val).replace(/\s+/g, '').toUpperCase();
     if (!s) return '';
+    if (s === 'VOID' || s === 'NPB-VOID') return '0';
     if (s.startsWith('NPB-')) {
       const rest = s.slice(4);
+      if (rest === 'VOID') return '0';
       if (/^-?\d+(?:\.\d+)?$/.test(rest)) {
         const n = parseFloat(rest);
         return Number.isFinite(n) ? String(Math.round(n / 10)) : rest;
@@ -21651,10 +21653,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (val === null || val === undefined) return '';
     let s = String(val).replace(/\s+/g, '').toUpperCase();
     if (!s) return '';
-    if (s === 'VOID' || s === 'CE-120-VOID' || s === 'MEQ-85-VOID') return 'VOID';
+    if (s === 'VOID' || s === 'CE-120-VOID' || s === 'MEQ-85-VOID') return '0';
     // Strip known Lode Data prefixes even when original cell had spaces after hyphen (e.g. "CE-120-  8", "CE-120- CS4")
     s = s.replace(/^(?:CE-\d+-|MEQ-\d+-|EQ-)/, '');
-    if (s === 'VOID') return 'VOID';
+    if (s === 'VOID') return '0';
     if (/^J(?:MP|UMP|UMPER)?$/.test(s)) return 'J';
     // Strip leading zeros on pure numeric tokens (e.g. "08"->"8", "00"->"0") and prefix+number tokens (e.g. "CS08"->"CS8")
     if (/^\d+(?:\.\d+)?$/.test(s)) return String(parseFloat(s));
