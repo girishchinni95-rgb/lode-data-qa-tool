@@ -184,7 +184,7 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#6d28d9;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.3</span></h1>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#6d28d9;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.4</span></h1>
     <p>100% Offline &middot; Complete QC: Excel Checks + Clean Design Change Pins (No Clouds / No Red Lines) &middot; Click Any Marker to Pop Up Note</p>
   </div>
   <div class="legend">
@@ -22804,9 +22804,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     let designChangeCount = 0;
     const diffStyleUsed = opts.diffStyle || 'pins';
     if (opts.diffChanges && opts.diffChanges.length && global.LodeDiffEngine) {
+      const lblPad = Math.max(8, 13 * S);
       const diffObs = [
         ...usedPills,
-        ...pdfData.amps.map((a) => a.bbox),
+        ...entries.map((en) => en.br),
+        ...pdfData.amps.map((a) => ({ x0: a.bbox.x0 - 3 * S, y0: a.bbox.y0 - lblPad, x1: a.bbox.x1 + 3 * S, y1: a.bbox.y1 + 2 * S })),
         ...pdfData.eols.map((e) => e.bbox),
         ...pdfData.power_supplies.map((p) => p.bbox),
         ...(pdfData.les || []).map((l) => l.bbox),
@@ -23165,16 +23167,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const bothVal = ta.val && tb.val;
       const valDiff = bothVal && ta.val !== tb.val;
       const portDiff = ta.port !== tb.port && ta.port !== 'Tap' && tb.port !== 'Tap';
-      const segDiff = Math.abs(ta.sig.segs - tb.sig.segs);
-      const lenRatio = Math.abs(ta.sig.len - tb.sig.len) / Math.max(1, ta.sig.len, tb.sig.len);
-      const geomDiff = !bothVal && ((segDiff >= 2) || lenRatio >= 0.14);
-      if (valDiff || portDiff || geomDiff) {
-        const bTxt = tb.label + (!bothVal ? ` (${tb.sig.segs} strokes)` : '');
-        const aTxt = ta.label + (!bothVal ? ` (${ta.sig.segs} strokes)` : '');
+      // Only report clear, readable tap changes (never vague vector stroke-count guesses)
+      if (valDiff || portDiff) {
         const msg = valDiff && portDiff
           ? `Tap changed: ${tb.label} -> ${ta.label}`
-          : (valDiff ? `Tap value changed: ${tb.label} -> ${ta.label}` : (portDiff ? `Tap port count changed: ${tb.label} -> ${ta.label}` : `Tap symbol/value changed at same location (${bTxt} -> ${aTxt})`));
-        pushChange('TAP', 'CHANGED', ta.bb, 'Tap Changed', bTxt, aTxt, msg);
+          : (valDiff ? `Tap value changed: ${tb.label} -> ${ta.label}` : `Tap port count changed: ${tb.label} -> ${ta.label}`);
+        pushChange('TAP', 'CHANGED', ta.bb, 'Tap Changed', tb.label, ta.label, msg);
       }
     }
     tapsB.forEach((tb, bi) => {
@@ -23205,14 +23203,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       usedSB.add(bi);
       const sb = splB[bi];
       const valDiff = sa.val && sb.val && sa.val !== sb.val;
-      const kindDiff = sa.sKind !== sb.sKind;
-      const segDiff = Math.abs(sa.sig.segs - sb.sig.segs);
-      const lenRatio = Math.abs(sa.sig.len - sb.sig.len) / Math.max(1, sa.sig.len, sb.sig.len);
-      const geomDiff = !(sa.val && sb.val) && (segDiff >= 2 || lenRatio >= 0.14 || sa.sig.filled !== sb.sig.filled);
-      if (valDiff || kindDiff || geomDiff) {
-        const bTxt = sb.label + (!(sa.val && sb.val) ? ` (${sb.sig.segs} strokes)` : '');
-        const aTxt = sa.label + (!(sa.val && sb.val) ? ` (${sa.sig.segs} strokes)` : '');
-        pushChange('SPLITTER', 'CHANGED', sa.bb, 'Splitter / Coupler Changed', bTxt, aTxt, `Splitter/Coupler changed: ${bTxt} -> ${aTxt}`);
+      const kindDiff = sa.sKind !== sb.sKind && sa.sKind !== 'Splitter/Coupler' && sb.sKind !== 'Splitter/Coupler';
+      // Only report clear, readable splitter/coupler changes (never vague vector stroke-count guesses)
+      if (valDiff || kindDiff) {
+        pushChange('SPLITTER', 'CHANGED', sa.bb, 'Splitter / Coupler Changed', sb.label, sa.label, `Splitter/Coupler changed: ${sb.label} -> ${sa.label}`);
       }
     }
     splB.forEach((sb, bi) => {
@@ -23451,9 +23445,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const aTot = grp.reduce((s, c) => s + c.aLen, 0);
       const st = bTot < 1 ? 'ADDED' : (aTot < 1 ? 'REMOVED' : 'CHANGED');
       pushChange('DESIGN', st, { x0, y0, x1, y1 }, `Design Change (${labels})`,
-        st === 'ADDED' ? 'Not in Before PDF' : `Present (${Math.round(bTot)} pt)`,
-        st === 'REMOVED' ? 'Removed in Overallmap' : `Present (${Math.round(aTot)} pt)`,
-        `${labels} geometry ${st.toLowerCase()} compared to Before PDF.`);
+        st === 'ADDED' ? 'Not in Before PDF' : 'Present in Before PDF',
+        st === 'REMOVED' ? 'Removed in Overallmap' : (st === 'ADDED' ? 'Added in Overallmap' : 'Modified in Overallmap'),
+        `${labels} ${st.toLowerCase()} compared to Before PDF.`);
     }
 
     const byKind = {};
