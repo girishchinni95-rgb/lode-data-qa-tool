@@ -137,7 +137,7 @@
   .kpi.pink { border-left: 4px solid var(--pink); }
   .kpi.red { border-left: 4px solid var(--red); }
   .kpi.green { border-left: 4px solid #15803d; }
-  .kpi.cloud { border-left: 4px dashed #dc2626; background: #fff5f5; }
+  .kpi.diff { border-left: 4px solid #991b1b; background: #fff5f5; }
   .toolbar {
     display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
     align-items: center; margin: 14px 0 10px;
@@ -184,8 +184,8 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#b91c1c;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.1</span></h1>
-    <p>100% Offline &middot; Complete QC: Excel Checks + Before-vs-After Physical Design Red Clouds &middot; Click Any Error to Pop Up Note</p>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#b91c1c;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.2</span></h1>
+    <p>100% Offline &middot; Complete QC: Excel Checks + Before-vs-After Design Changes &middot; Click Any Error to Pop Up Note</p>
   </div>
   <div class="legend">
     <span class="pill" style="background:#0052cc">BLUE = AMP</span>
@@ -193,7 +193,7 @@
     <span class="pill" style="background:#db2777">PINK = FM902T/B Splice</span>
     <span class="pill" style="background:#dc2626">RED = EOL</span>
     <span class="pill" style="background:#15803d">GREEN = Shaded LE</span>
-    <span class="pill" style="background:#991b1b;border:1px dashed #fecaca">RED CLOUD = Design Changes Only</span>
+    <span class="pill" style="background:#991b1b">DESIGN CHANGES = b4 vs Map</span>
   </div>
 </header>
 
@@ -235,7 +235,7 @@
       <div class="drop" id="drop-b4" style="border-color:#fca5a5;background:#fff5f5">
         <span class="tag" style="background:#fee2e2;color:#991b1b">Optional &middot; Design Diff</span>
         <strong>4. Before Design PDF (<code>b4.pdf</code>)</strong>
-        <small>Compare <strong>b4 vs Overallmap</strong> &mdash; places <strong>red revision clouds ONLY on design changes</strong> (Tap, Splitter, Coupler, Added/Removed AMP/LE/EOL/PS, AMP Model swap, Node, Cable).</small>
+        <small>Compare <strong>b4 vs Overallmap</strong> &mdash; marks <strong>DESIGN CHANGES</strong> clearly (Tap, Splitter, Coupler, Added/Removed AMP/LE/EOL/PS, AMP Model swap, Node, Cable) with a crisp label &amp; popup.</small>
         <input type="file" id="in-b4" accept=".pdf">
         <div class="finfo" id="fi-b4"><span id="fn-b4"></span><button type="button" class="rm" onclick="clearOne('b4')">&times; Remove</button></div>
       </div>
@@ -263,9 +263,9 @@
       </label>
       <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#7f1d1d;cursor:pointer">
         <input type="checkbox" id="opt-diff-sig">
-        Also cloud signal/data-block edits (EQ/Pad/Volt/EOL)
+        Also include signal/data-block edits (EQ/Pad/Volt/EOL) in Design Changes
       </label>
-      <span class="note">Red revision clouds highlight <strong>design changes only</strong> (not Excel errors). Click any frame, note icon, or red cloud to pop up its full reason!</span>
+      <span class="note"><strong>DESIGN CHANGES</strong> highlight physical changes only (no clouds, not Excel errors). Click any frame, note icon, or DESIGN CHANGES box to pop up its full reason!</span>
     </div>
 
     <div class="actions">
@@ -299,12 +299,12 @@
         <button type="button" class="tab" data-f="SPLICE">PINK &middot; FM902T/B</button>
         <button type="button" class="tab" data-f="EOL">RED &middot; EOL</button>
         <button type="button" class="tab" data-f="LE">GREEN &middot; Shaded LE</button>
-        <button type="button" class="tab" data-f="DIFF">RED CLOUD &middot; Design Diff</button>
+        <button type="button" class="tab" data-f="DIFF">DESIGN CHANGES</button>
         <button type="button" class="tab" data-f="FAIL">FAIL Only</button>
         <button type="button" class="tab" data-f="WARN">WARN Only</button>
         <button type="button" class="tab" data-f="ALL">Show All (incl. PASS)</button>
       </div>
-      <input type="search" id="search" placeholder="Search amp, EOL, LE, tap, splitter, cloud...">
+      <input type="search" id="search" placeholder="Search amp, EOL, LE, tap, splitter, design change...">
     </div>
 
     <div class="tbl-wrap">
@@ -22781,10 +22781,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
     }
 
-    // Optional Before-vs-After Design Diff red revision clouds on SAME Page 1!
-    let diffCloudCount = 0;
+    // Optional Before-vs-After Design Changes markers on SAME Page 1 (no clouds)!
+    let designChangeCount = 0;
     if (opts.diffChanges && opts.diffChanges.length && global.LodeDiffEngine) {
-      diffCloudCount = global.LodeDiffEngine.applyDiffClouds(pdfDoc, page, xf, S, opts.diffChanges, fontBold, fontReg, PDFLib);
+      designChangeCount = global.LodeDiffEngine.applyDiffMarks(pdfDoc, page, xf, S, opts.diffChanges, fontBold, fontReg, PDFLib);
     }
 
     const effectiveInfo = {
@@ -22792,7 +22792,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       noteScale: Math.round(usedScale * 100) / 100,
       plotScale: Math.round(S * 100) / 100,
       callouts: cnt,
-      diffClouds: diffCloudCount,
+      designChanges: designChangeCount,
+      diffClouds: designChangeCount,
       pages: pdfDoc.getPageCount(), // ALWAYS same page count as input (1 page!)
       marginBands: marginBands.length,
     };
@@ -22807,7 +22808,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>/* Before-vs-After HFC Design PDF Diff Engine + AutoCAD-Style Red Revision Clouds (100% offline) */
+<script>/* Before-vs-After HFC Design PDF Diff Engine + Clean "DESIGN CHANGES" Markers (100% offline) */
 (function (global) {
   'use strict';
 
@@ -23433,68 +23434,28 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     };
   }
 
-  // ---- True AutoCAD-Style Scalloped RED Revision Cloud Drawer + Clickable Popup Note ----
-  function drawScallopCloud(page, xf, x0, y0, x1, y1, S, PDFLib) {
-    const { PDFName, PDFArray, PDFNumber } = PDFLib;
-    const step = Math.max(7.5, Math.min(18.0, 12.5 * Math.max(0.55, S)));
-    const w = x1 - x0, h = y1 - y0;
-    const nx = Math.max(2, Math.round(w / step));
-    const ny = Math.max(2, Math.round(h / step));
-    const pts = [];
-    // Walk clockwise in visual space: outward normal points LEFT of each CCW / RIGHT of CW vector
-    // In visual coords (x right, y down):
-    //   top edge: (x0,y0) -> (x1,y0), outward = (0, -1)
-    //   right edge: (x1,y0) -> (x1,y1), outward = (1, 0)
-    //   bottom edge: (x1,y1) -> (x0,y1), outward = (0, 1)
-    //   left edge: (x0,y1) -> (x0,y0), outward = (-1, 0)
-    function edge(ax, ay, bx, by, n, ox, oy) {
-      for (let i = 0; i < n; i++) {
-        const t0 = i / n, t1 = (i + 1) / n;
-        const sx = ax + (bx - ax) * t0, sy = ay + (by - ay) * t0;
-        const ex = ax + (bx - ax) * t1, ey = ay + (by - ay) * t1;
-        pts.push([sx, sy, ex, ey, ox, oy]);
-      }
-    }
-    edge(x0, y0, x1, y0, nx, 0, -1);
-    edge(x1, y0, x1, y1, ny, 1, 0);
-    edge(x1, y1, x0, y1, nx, 0, 1);
-    edge(x0, y1, x0, y0, ny, -1, 0);
-
-    const ops = ['q'];
+  // ---- Clean "DESIGN CHANGES" Box Marker + Clickable Popup Note (NO clouds) ----
+  function drawDesignBox(page, xf, x0, y0, x1, y1, S, PDFLib) {
+    const { rgb } = PDFLib;
+    const pts = [xf.toPdf(x0, y0), xf.toPdf(x1, y0), xf.toPdf(x1, y1), xf.toPdf(x0, y1)];
+    const px0 = Math.min(...pts.map((p) => p[0])), py0 = Math.min(...pts.map((p) => p[1]));
+    const px1 = Math.max(...pts.map((p) => p[0])), py1 = Math.max(...pts.map((p) => p[1]));
     const lw = Math.max(1.15, 1.85 * Math.min(1.0, S));
-    ops.push(`0.860 0.100 0.100 RG ${lw.toFixed(2)} w 1 J 1 j`);
-    const pStart = xf.toPdf(pts[0][0], pts[0][1]);
-    ops.push(`${pStart[0].toFixed(2)} ${pStart[1].toFixed(2)} m`);
-    for (const [sx, sy, ex, ey, ox, oy] of pts) {
-      const chLen = Math.hypot(ex - sx, ey - sy);
-      const bulge = chLen * 0.44;
-      const c1 = xf.toPdf(sx + (ex - sx) * 0.25 + ox * bulge, sy + (ey - sy) * 0.25 + oy * bulge);
-      const c2 = xf.toPdf(sx + (ex - sx) * 0.75 + ox * bulge, sy + (ey - sy) * 0.75 + oy * bulge);
-      const pe = xf.toPdf(ex, ey);
-      ops.push(`${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${pe[0].toFixed(2)} ${pe[1].toFixed(2)} c`);
-    }
-    ops.push('h S Q');
-
-    const stream = page.doc.context.stream(ops.join('\n'));
-    const ref = page.doc.context.register(stream);
-    const contents = page.node.get(PDFName.of('Contents'));
-    if (contents instanceof PDFArray) {
-      contents.push(ref);
-    } else if (contents) {
-      page.node.set(PDFName.of('Contents'), page.doc.context.obj([contents, ref]));
-    } else {
-      page.node.set(PDFName.of('Contents'), ref);
-    }
-    void PDFNumber;
+    page.drawRectangle({
+      x: px0, y: py0, width: px1 - px0, height: py1 - py0,
+      borderColor: rgb(0.82, 0.12, 0.12), borderWidth: lw,
+      color: rgb(0.95, 0.15, 0.15), opacity: 0.06,
+      borderOpacity: 0.95,
+    });
   }
 
-  function applyDiffClouds(pdfDoc, page, xf, S, diffChanges, fontBold, fontReg, PDFLib) {
+  function applyDiffMarks(pdfDoc, page, xf, S, diffChanges, fontBold, fontReg, PDFLib) {
     if (!diffChanges || !diffChanges.length) return 0;
     const { rgb, degrees, PDFName, PDFString, PDFNumber } = PDFLib;
     const pw = xf.vw, ph = xf.vh, rotDeg = xf.rot;
-    const RED = rgb(0.86, 0.10, 0.10);
+    const RED = rgb(0.82, 0.12, 0.12);
     const WHITE = rgb(1, 1, 1);
-    const redArr = [0.86, 0.10, 0.10];
+    const redArr = [0.82, 0.12, 0.12];
 
     function visRectToPdf(x0, y0, x1, y1) {
       const pts = [xf.toPdf(x0, y0), xf.toPdf(x1, y0), xf.toPdf(x1, y1), xf.toPdf(x0, y1)];
@@ -23507,13 +23468,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (!arr) { arr = pdfDoc.context.obj([]); page.node.set(PDFName.of('Annots'), arr); }
       return arr;
     }
-    function drawPill(x0, y0, x1, y1, txt) {
+    function drawPill(x0, y0, x1, y1, txt, fs, padX) {
       const pr = visRectToPdf(x0, y0, x1, y1);
       page.drawRectangle({ x: pr.x, y: pr.y, width: pr.width, height: pr.height, color: RED, borderColor: WHITE, borderWidth: 0.5 });
       const textAngle = rotDeg === 270 ? -90 : (rotDeg === 90 ? 90 : (rotDeg === 180 ? 180 : 0));
-      const pT = xf.toPdf(x0 + 1.8 * Math.max(0.55, S), y1 - 2.0 * Math.max(0.55, S));
+      const pT = xf.toPdf(x0 + padX, y1 - (y1 - y0 - fs) * 0.5 - fs * 0.12);
       page.drawText(String(txt).replace(/[^\x20-\x7E]/g, '-'), {
-        x: pT[0], y: pT[1], size: Math.max(3.8, 5.6 * Math.max(0.55, S)), font: fontBold, color: WHITE, rotate: degrees(textAngle),
+        x: pT[0], y: pT[1], size: fs, font: fontBold, color: WHITE, rotate: degrees(textAngle),
       });
     }
     function makePopupRef(parentRef, ch) {
@@ -23534,31 +23495,34 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
 
     const pillK = Math.max(0.55, Math.min(1.0, S * 0.95));
-    const pillH = Math.max(6.0, 10.0 * pillK);
+    const pillH = Math.max(6.4, 10.4 * pillK);
+    const pillFs = Math.max(3.8, 5.4 * pillK);
+    const padX = Math.max(2.0, 3.0 * pillK);
     const iconSz = Math.max(7.0, Math.min(13.0, 11.0 * Math.max(0.58, S)));
 
     for (const ch of diffChanges) {
       const { x0, y0, x1, y1 } = ch.bbox;
-      drawScallopCloud(page, xf, x0, y0, x1, y1, S, PDFLib);
+      drawDesignBox(page, xf, x0, y0, x1, y1, S, PDFLib);
 
-      const pillW = Math.max(12, (ch.tag.length * 3.8 + 4.8) * pillK);
-      const bulgePad = Math.max(5.5, 8.5 * Math.max(0.55, S));
+      const pillTxt = `${ch.tag} DESIGN CHANGES`;
+      const pillW = Math.max(24, fontBold.widthOfTextAtSize(pillTxt, pillFs) + padX * 2);
+      const gapY = Math.max(1.5, 2.5 * Math.max(0.55, S));
       const px0 = Math.max(4, Math.min(pw - pillW - iconSz - 6, x0));
-      const py0 = Math.max(4, y0 - pillH - bulgePad);
-      drawPill(px0, py0, px0 + pillW, py0 + pillH, ch.tag);
+      const py0 = Math.max(4, y0 - pillH - gapY);
+      drawPill(px0, py0, px0 + pillW, py0 + pillH, pillTxt, pillFs, padX);
 
-      const title = `#${ch.tag} [DESIGN CHANGE] ${ch.title}`;
+      const title = `#${ch.tag} [DESIGN CHANGES] ${ch.title}`;
       const body = [
-        `#${ch.tag} [DESIGN CHANGE - ${ch.kind} ${ch.status}]`,
+        `#${ch.tag} [DESIGN CHANGES - ${ch.kind} ${ch.status}]`,
         `Before (b4 PDF): ${ch.before}`,
         `After (Overallmap): ${ch.after}`,
         `Detail: ${ch.detail}`,
       ].join('\n');
       const safeTitle = PDFString.of(title.replace(/[^\x20-\x7E]/g, '-'));
-      const safeSubj = PDFString.of(`Design Change (${ch.kind})`);
+      const safeSubj = PDFString.of(`Design Changes (${ch.kind})`);
       const safeBody = PDFString.of(body.replace(/[^\x20-\x7E\n]/g, '-'));
 
-      // Transparent Square hotspot over entire red cloud (Border [0 0 0] hides inner box hairline!)
+      // Transparent Square hotspot over entire marked area (Border [0 0 0] hides inner box hairline!)
       const br = visRectToPdf(x0, y0, x1, y1);
       const sqDict = pdfDoc.context.obj({
         Type: 'Annot', Subtype: 'Square',
@@ -23570,7 +23534,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       sqDict.set(PDFName.of('Popup'), makePopupRef(sqRef, ch));
       getAnnotsArr().push(sqRef);
 
-      // Visible red sticky-note icon cleanly aligned beside the D## pill above the cloud
+      // Visible red sticky-note icon cleanly aligned beside the DESIGN CHANGES pill
       const ix0 = Math.min(pw - iconSz - 4, px0 + pillW + 2.0);
       const iy0 = Math.max(4, Math.min(ph - iconSz - 4, py0 + (pillH - iconSz) / 2));
       const ir = visRectToPdf(ix0, iy0, ix0 + iconSz, iy0 + iconSz);
@@ -23588,7 +23552,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return diffChanges.length;
   }
 
-  global.LodeDiffEngine = { compareDesignPdfs, applyDiffClouds };
+  global.LodeDiffEngine = { compareDesignPdfs, applyDiffMarks, applyDiffClouds: applyDiffMarks };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 
@@ -23669,7 +23633,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
 
   function badgeLabel(grp) {
-    if (grp === 'DIFF') return 'CLOUD';
+    if (grp === 'DIFF') return 'DESIGN';
     if (grp === 'LE') return 'GREEN';
     if (grp === 'SPLICE') return 'PINK';
     if (grp === 'VOLTAGE') return 'YELLOW';
@@ -23743,7 +23707,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
     $('btn-run').disabled = true;
     setStep(2);
-    setStatus('info', b4File ? 'Reading Overallmap PDF, Before PDF (b4), and Excel sheets for complete QC + Red Cloud Diff...' : 'Reading PDF vector layers (L352 AMP, L353 EOL, L344 PS, L332 LE, TEXT) and Excel sheets...');
+    setStatus('info', b4File ? 'Reading Overallmap PDF, Before PDF (b4), and Excel sheets for complete QC + Design Changes...' : 'Reading PDF vector layers (L352 AMP, L353 EOL, L344 PS, L332 LE, TEXT) and Excel sheets...');
     await new Promise((r) => setTimeout(r, 30));
 
     try {
@@ -23793,7 +23757,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             device: `${ch.tag} ${ch.title}`, field: `${ch.kind} (${ch.status})`,
             excel: ch.before, pdf: ch.after, delta: ch.status,
             excel_loc: b4File.name, pdf_loc: pdfFile.name,
-            message: ch.detail, action: 'Review red revision cloud against approved design change.',
+            message: ch.detail, action: 'Review marked Design Change against approved design.',
             block_kind: 'DIFF', block_idx: 0,
           });
         }
@@ -23830,7 +23794,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
       $('res-title').textContent = `QC Complete — ${pdfFile.name}` + (b4File ? ` vs ${b4File.name}` : '');
       $('res-sub').textContent = `Completed in ${elapsed}s · Single page (${ni.pages} pg) · Plot scale ${ni.plotScale}× · Mode: ${ni.style}`
-        + (diffRes ? ` · Diff aligned (${diffRes.alignment.method}, ${diffRes.alignment.anchors} anchors): ${diffRes.changes.length} red clouds` : '')
+        + (diffRes ? ` · Diff aligned (${diffRes.alignment.method}, ${diffRes.alignment.anchors} anchors): ${diffRes.changes.length} design change${diffRes.changes.length === 1 ? '' : 's'}` : '')
         + ` · ${s.amp_blocks} AMPs, ${s.eol_blocks} EOLs, ${s.ps_boxes} PS, ${s.le_count || 0} LEs (${s.le_shaded_count || 0} shaded)`
         + (tapData ? ` · ${tapData.taps.length} tap rows` : (actBuf ? ' · No tap sheet loaded' : ' · PDF-only Diff Mode'));
 
@@ -23843,7 +23807,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <div class="kpi pink"><div class="lbl">PINK &middot; FM902T/B</div><div class="val">${blocksBy('SPLICE')}</div><div class="note">${issueCountBy('SPLICE')} findings</div></div>
         <div class="kpi red"><div class="lbl">RED &middot; EOL Blocks</div><div class="val">${blocksBy('EOL')}</div><div class="note">${issueCountBy('EOL')} findings</div></div>
         <div class="kpi green"><div class="lbl">GREEN &middot; Shaded LE</div><div class="val">${blocksBy('LE')}</div><div class="note">${issueCountBy('LE')} shaded / ${s.le_count || 0} total</div></div>
-        ${b4File ? `<div class="kpi cloud"><div class="lbl">RED CLOUD &middot; Diff</div><div class="val" style="color:#991b1b">${s.diff_count || 0}</div><div class="note">${($('opt-diff-sig') && $('opt-diff-sig').checked) ? 'design + signal edits' : 'design changes only'}</div></div>` : ''}
+        ${b4File ? `<div class="kpi diff"><div class="lbl">DESIGN CHANGES</div><div class="val" style="color:#991b1b">${s.diff_count || 0}</div><div class="note">${($('opt-diff-sig') && $('opt-diff-sig').checked) ? 'design + signal edits' : 'design changes only'}</div></div>` : ''}
       `;
 
       curFilter = 'ISSUES';
@@ -23851,8 +23815,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       renderTable();
       $('results').style.display = 'block';
       setStep(3);
-      const diffTxt = diffRes ? ` + ${diffRes.changes.length} RED CLOUD design change${diffRes.changes.length === 1 ? '' : 's'} vs b4.pdf` : '';
-      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items${diffTxt}. Click any colored error frame, note icon, or red revision cloud to pop up its full reason!`);
+      const diffTxt = diffRes ? ` + ${diffRes.changes.length} DESIGN CHANGE${diffRes.changes.length === 1 ? '' : 'S'} vs b4.pdf` : '';
+      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items${diffTxt}. Click any colored error frame, note icon, or DESIGN CHANGES box to pop up its full reason!`);
       $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       console.error(err);
