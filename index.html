@@ -137,6 +137,7 @@
   .kpi.pink { border-left: 4px solid var(--pink); }
   .kpi.red { border-left: 4px solid var(--red); }
   .kpi.green { border-left: 4px solid #15803d; }
+  .kpi.cloud { border-left: 4px dashed #dc2626; background: #fff5f5; }
   .toolbar {
     display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
     align-items: center; margin: 14px 0 10px;
@@ -152,6 +153,7 @@
   .tab[data-f="VOLTAGE"].active { background: #fde047; color: #1c1917; border-color: var(--yellow-bd); }
   .tab[data-f="SPLICE"].active { background: var(--pink); }
   .tab[data-f="LE"].active { background: #15803d; }
+  .tab[data-f="DIFF"].active { background: #b91c1c; border-color: #7f1d1d; }
   input[type=search] {
     padding: 7px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; min-width: 220px;
   }
@@ -171,6 +173,7 @@
   .b-VOLTAGE { background: var(--yellow-bg); color: #1c1917; border: 1px solid var(--yellow-bd); }
   .b-SPLICE { background: var(--pink); }
   .b-LE { background: #15803d; }
+  .b-DIFF { background: #991b1b; border: 1px dashed #fecaca; }
   .s-FAIL { color: var(--red); font-weight: 800; }
   .s-WARN { color: #b45309; font-weight: 800; }
   .s-PASS { color: var(--green); font-weight: 800; }
@@ -181,8 +184,8 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#15803d;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v5.2</span></h1>
-    <p>100% Offline &middot; Single-Page 5-Color QA PDF &middot; Click Any Error to Pop Up Note &middot; No JSON / No Extra Pages</p>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#b91c1c;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.0</span></h1>
+    <p>100% Offline &middot; Complete QC: Excel Checks + Before-vs-After PDF Red Revision Clouds &middot; Click Any Error to Pop Up Note</p>
   </div>
   <div class="legend">
     <span class="pill" style="background:#0052cc">BLUE = AMP</span>
@@ -190,32 +193,33 @@
     <span class="pill" style="background:#db2777">PINK = FM902T/B Splice</span>
     <span class="pill" style="background:#dc2626">RED = EOL</span>
     <span class="pill" style="background:#15803d">GREEN = Shaded LE</span>
+    <span class="pill" style="background:#991b1b;border:1px dashed #fecaca">RED CLOUD = b4 vs Map Diff</span>
   </div>
 </header>
 
 <main>
   <div class="steps">
-    <span class="step active" id="st1">1. Select PDF &amp; Excel</span>
+    <span class="step active" id="st1">1. Select PDF(s) &amp; Excel</span>
     <span style="color:#94a3b8;font-weight:700">&rsaquo;</span>
-    <span class="step" id="st2">2. Run QA Check</span>
+    <span class="step" id="st2">2. Run Full QC &amp; Diff</span>
     <span style="color:#94a3b8;font-weight:700">&rsaquo;</span>
-    <span class="step" id="st3">3. Download 5-Color Error PDF &amp; Clear</span>
+    <span class="step" id="st3">3. Download Error PDF &amp; Clear</span>
   </div>
 
   <div class="card">
     <div class="grid">
       <div class="drop" id="drop-pdf">
         <span class="tag">Required</span>
-        <strong>1. Design Map PDF</strong>
-        <small>Lode Data CAD map (<code>*.pdf</code>) &mdash; checks L352 AMP, L353 EOL, L344 Power Supply, L332 Shaded LE &amp; TEXT layers directly.</small>
+        <strong>1. Overallmap PDF (After Design)</strong>
+        <small>Lode Data CAD map (<code>*.pdf</code>) &mdash; checks L352 AMP, L353 EOL, L344 PS, L332 Shaded LE &amp; TEXT layers directly.</small>
         <input type="file" id="in-pdf" accept=".pdf">
         <div class="finfo" id="fi-pdf"><span id="fn-pdf"></span><button type="button" class="rm" onclick="clearOne('pdf')">&times; Remove</button></div>
       </div>
 
       <div class="drop" id="drop-active">
-        <span class="tag">Required</span>
+        <span class="tag opt">Req. for Excel QA</span>
         <strong>2. Lode Network Excel (<code>active.xlsx</code>)</strong>
-        <small>Upload <code>active.xlsx</code> OR a single combined workbook containing both Active and Tap sheets.</small>
+        <small>Upload <code>active.xlsx</code> OR a combined workbook with Active + Tap sheets. (Optional if only comparing b4 vs Overallmap PDF.)</small>
         <input type="file" id="in-active" accept=".xlsx,.xlsm,.xls">
         <div class="finfo" id="fi-active"><span id="fn-active"></span><button type="button" class="rm" onclick="clearOne('active')">&times; Remove</button></div>
       </div>
@@ -226,6 +230,14 @@
         <small>Tap Signal Report &mdash; leave empty if already included inside your Lode Network Excel workbook.</small>
         <input type="file" id="in-tap" accept=".xlsx,.xlsm,.xls">
         <div class="finfo" id="fi-tap"><span id="fn-tap"></span><button type="button" class="rm" onclick="clearOne('tap')">&times; Remove</button></div>
+      </div>
+
+      <div class="drop" id="drop-b4" style="border-color:#fca5a5;background:#fff5f5">
+        <span class="tag" style="background:#fee2e2;color:#991b1b">Optional &middot; Design Diff</span>
+        <strong>4. Before Design PDF (<code>b4.pdf</code>)</strong>
+        <small>Compare <strong>b4 vs Overallmap</strong> &mdash; places <strong>red revision clouds</strong> + popups on any changed Tap (e.g. 4-port 23&rarr;20), Splitter, Coupler, AMP, EOL, LE, PS, or cable.</small>
+        <input type="file" id="in-b4" accept=".pdf">
+        <div class="finfo" id="fi-b4"><span id="fn-b4"></span><button type="button" class="rm" onclick="clearOne('b4')">&times; Remove</button></div>
       </div>
     </div>
 
@@ -249,11 +261,11 @@
           <option value="large">Large (1.00&times;)</option>
         </select>
       </label>
-      <span class="note">Single-page PDF: the CAD map stays 100% clean. Click any colored error frame or note icon to pop up its full reason note!</span>
+      <span class="note">Single-page PDF: click any colored error frame, note icon, or red revision cloud to pop up its full reason note!</span>
     </div>
 
     <div class="actions">
-      <button type="button" class="btn-run" id="btn-run">&#9654; Run QA Check &amp; Generate 5-Color PDF</button>
+      <button type="button" class="btn-run" id="btn-run">&#9654; Run Full QC Check &amp; Generate PDF</button>
       <button type="button" class="btn-clr" id="btn-clr">&#8635; Clear All Files</button>
       <span class="note">Everything runs locally inside your browser. Files never leave your computer.</span>
     </div>
@@ -267,7 +279,7 @@
         <div class="note" id="res-sub"></div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
-        <a id="dl-pdf" class="btn btn-pdf" download>&#8681; Download 5-Color Error PDF</a>
+        <a id="dl-pdf" class="btn btn-pdf" download>&#8681; Download QC Error PDF</a>
         <button type="button" id="dl-csv" class="btn btn-csv">&#8681; Download Issues CSV</button>
         <button type="button" class="btn-clr" onclick="clearAll()">&#8635; Clear &amp; Check New Node</button>
       </div>
@@ -283,11 +295,12 @@
         <button type="button" class="tab" data-f="SPLICE">PINK &middot; FM902T/B</button>
         <button type="button" class="tab" data-f="EOL">RED &middot; EOL</button>
         <button type="button" class="tab" data-f="LE">GREEN &middot; Shaded LE</button>
+        <button type="button" class="tab" data-f="DIFF">RED CLOUD &middot; Design Diff</button>
         <button type="button" class="tab" data-f="FAIL">FAIL Only</button>
         <button type="button" class="tab" data-f="WARN">WARN Only</button>
         <button type="button" class="tab" data-f="ALL">Show All (incl. PASS)</button>
       </div>
-      <input type="search" id="search" placeholder="Search amp, EOL, LE, cell, reason...">
+      <input type="search" id="search" placeholder="Search amp, EOL, LE, tap, splitter, cloud...">
     </div>
 
     <div class="tbl-wrap">
@@ -20915,8 +20928,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       rawText += '\n' + await readStreamText(pdfDoc, pdfDoc.context.lookup(sRef));
     }
 
-    const wantLayers = new Set(['L352', 'L353', 'L344', 'L332', 'TEXT']);
-    const out = { L352: [], L353: [], L344: [], L332: [], TEXT: [], textItems: [], layerSet: new Set(Object.values(propMap)), xf };
+    const wantLayers = new Set(['L352', 'L353', 'L344', 'L332', 'L330', 'L331', 'L341', 'L342', 'L346', 'L324', 'L318', 'L325', 'L311', 'L312', 'TEXT']);
+    const out = {
+      L352: [], L353: [], L344: [], L332: [],
+      L330: [], L331: [], L341: [], L342: [], L346: [], L324: [], L318: [], L325: [], L311: [], L312: [],
+      TEXT: [], textItems: [], layerSet: new Set(Object.values(propMap)), xf,
+    };
 
     let ctm = [1, 0, 0, 1, 0, 0];
     let tm = [1, 0, 0, 1, 0, 0];
@@ -21620,7 +21637,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
     return {
       pdfDoc, xf: parsed.xf, amps, eols, power_supplies, les, shaded_les, scale: S, ampSize, designBounds,
-      layerCounts: { L352: parsed.L352.length, L353: parsed.L353.length, L344: parsed.L344.length, L332: lePaths.length, TEXT: parsed.TEXT.length, pdfText: parsed.textItems.length },
+      textItems: parsed.textItems,
+      rawLayers: {
+        L330: parsed.L330, L331: parsed.L331, L332: lePaths,
+        L341: parsed.L341, L342: parsed.L342, L346: parsed.L346,
+        L324: parsed.L324, L318: parsed.L318, L325: parsed.L325,
+        L311: parsed.L311, L312: parsed.L312,
+        L352: parsed.L352, L353: parsed.L353, L344: parsed.L344,
+        TEXT: parsed.TEXT,
+      },
+      layerCounts: { L352: parsed.L352.length, L353: parsed.L353.length, L344: parsed.L344.length, L332: lePaths.length, L330: parsed.L330.length, L331: parsed.L331.length, TEXT: parsed.TEXT.length, pdfText: parsed.textItems.length },
     };
   }
 
@@ -22751,11 +22777,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
     }
 
+    // Optional Before-vs-After Design Diff red revision clouds on SAME Page 1!
+    let diffCloudCount = 0;
+    if (opts.diffChanges && opts.diffChanges.length && global.LodeDiffEngine) {
+      diffCloudCount = global.LodeDiffEngine.applyDiffClouds(pdfDoc, page, xf, S, opts.diffChanges, fontBold, fontReg, PDFLib);
+    }
+
     const effectiveInfo = {
       style: finalStyle,
       noteScale: Math.round(usedScale * 100) / 100,
       plotScale: Math.round(S * 100) / 100,
       callouts: cnt,
+      diffClouds: diffCloudCount,
       pages: pdfDoc.getPageCount(), // ALWAYS same page count as input (1 page!)
       marginBands: marginBands.length,
     };
@@ -22764,7 +22797,783 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return bytes;
   }
 
-  global.LodeShxQA = { extractCadDataFromPdf, parseActiveWorkbook, tryParseTapWorkbook, runQa, annotatePdfWithFindings };
+  global.LodeShxQA = {
+    extractCadDataFromPdf, parseActiveWorkbook, tryParseTapWorkbook, runQa, annotatePdfWithFindings,
+    helpers: { createShxDecoder, groupHoriz, makeSpatialIndex },
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* Before-vs-After HFC Design PDF Diff Engine + AutoCAD-Style Red Revision Clouds (100% offline) */
+(function (global) {
+  'use strict';
+
+  function normTok(v) {
+    return String(v == null ? '' : v).replace(/\s+/g, '').toUpperCase();
+  }
+  function normVal0(v) {
+    let s = normTok(v);
+    if (!s) return '';
+    if (s === 'VOID' || s === 'CE-120-VOID' || s === 'MEQ-85-VOID' || s === 'NPB-VOID') return '0';
+    s = s.replace(/^(?:CE-\d+-|MEQ-\d+-|EQ-|NPB-)/, '');
+    if (s === 'VOID') return '0';
+    if (/^J(?:MP|UMP|UMPER)?$/.test(s)) return 'J';
+    if (/^\d+(?:\.\d+)?$/.test(s)) return String(parseFloat(s));
+    const m = s.match(/^([A-Z]+)(\d+(?:\.\d+)?)$/);
+    if (m) return m[1] + String(parseFloat(m[2]));
+    return s;
+  }
+  function normPair0(a, b) {
+    const sa = normVal0(a), sb = normVal0(b);
+    if (!sa && !sb) return '';
+    return `${sa}/${sb}`;
+  }
+  function median(arr) {
+    if (!arr.length) return 0;
+    const s = arr.slice().sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+  function bboxOfPaths(paths) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of paths) {
+      if (p.x0 < x0) x0 = p.x0;
+      if (p.y0 < y0) y0 = p.y0;
+      if (p.x1 > x1) x1 = p.x1;
+      if (p.y1 > y1) y1 = p.y1;
+    }
+    return isFinite(x0) ? { x0, y0, x1, y1 } : { x0: 0, y0: 0, x1: 0, y1: 0 };
+  }
+  function segCountOf(paths) {
+    let n = 0;
+    for (const p of paths) n += (p.segs ? p.segs.length : 1);
+    return n;
+  }
+  function totalLenOf(paths) {
+    let tot = 0;
+    for (const p of paths) {
+      for (const s of (p.segs || [])) tot += Math.hypot(s[2] - s[0], s[3] - s[1]);
+    }
+    return tot;
+  }
+  function filledCountOf(paths) {
+    let n = 0;
+    for (const p of paths) if (p.filled) n++;
+    return n;
+  }
+  function clusterPaths(paths, dist, minSpan) {
+    const items = [];
+    for (const p of paths) {
+      const w = p.x1 - p.x0, h = p.y1 - p.y0;
+      if (w > dist * 4.5 || h > dist * 4.5) continue;
+      items.push({ cx: (p.x0 + p.x1) / 2, cy: (p.y0 + p.y1) / 2, p });
+    }
+    const cell = Math.max(8, dist);
+    const grid = new Map();
+    const gKey = (gx, gy) => `${gx},${gy}`;
+    items.forEach((it, idx) => {
+      const k = gKey(Math.floor(it.cx / cell), Math.floor(it.cy / cell));
+      let arr = grid.get(k);
+      if (!arr) { arr = []; grid.set(k, arr); }
+      arr.push(idx);
+    });
+    const used = new Uint8Array(items.length);
+    const clusters = [];
+    for (let i = 0; i < items.length; i++) {
+      if (used[i]) continue;
+      used[i] = 1;
+      const stack = [i];
+      const grp = [];
+      while (stack.length) {
+        const cur = stack.pop();
+        const a = items[cur];
+        grp.push(a.p);
+        const gx = Math.floor(a.cx / cell), gy = Math.floor(a.cy / cell);
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const bkt = grid.get(gKey(gx + dx, gy + dy));
+            if (!bkt) continue;
+            for (const j of bkt) {
+              if (used[j]) continue;
+              const b = items[j];
+              if (Math.abs(a.cx - b.cx) <= dist && Math.abs(a.cy - b.cy) <= dist) {
+                used[j] = 1;
+                stack.push(j);
+              }
+            }
+          }
+        }
+      }
+      const bb = bboxOfPaths(grp);
+      const span = Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0);
+      if (span < minSpan) continue;
+      clusters.push({
+        bbox: bb,
+        cx: (bb.x0 + bb.x1) / 2,
+        cy: (bb.y0 + bb.y1) / 2,
+        w: bb.x1 - bb.x0,
+        h: bb.y1 - bb.y0,
+        paths: grp,
+        segs: segCountOf(grp),
+        len: totalLenOf(grp),
+        filled: filledCountOf(grp),
+      });
+    }
+    return clusters;
+  }
+
+  // Classify L330 tap symbol port count from outer path geometry
+  function classifyTapPort(cl, S) {
+    // Check largest closed/multi-segment path inside the cluster
+    let bestP = null, bestArea = 0;
+    for (const p of cl.paths) {
+      const a = (p.x1 - p.x0) * (p.y1 - p.y0);
+      if (p.segs && p.segs.length >= 3 && a > bestArea) {
+        bestArea = a; bestP = p;
+      }
+    }
+    const maxS = Math.max(cl.w, cl.h);
+    const segs = cl.segs;
+    if (bestP && bestP.segs) {
+      const ns = bestP.segs.length;
+      if (ns === 4 || ns === 5) return '4-port';
+      if (ns === 6 || ns === 7) return '8-port';
+      if (ns >= 10) return '2-port';
+    }
+    if (segs >= 24 && segs <= 32) return '2-port';
+    if (segs >= 5 && segs <= 9) return (maxS > 8.0 * S ? '8-port' : '4-port');
+    if (segs >= 33 && segs <= 45) return '8-port';
+    return 'Tap';
+  }
+
+  // Classify L331 splitter / directional coupler symbol
+  function classifySplitKind(label, cl) {
+    const up = (label || '').toUpperCase();
+    if (/2W|3W|4W|SPLIT|^S-/.test(up)) return 'Splitter';
+    if (/DC|CPLR|-\d/.test(up)) return 'Coupler';
+    if (cl.filled > 0) return 'Coupler';
+    if (cl.segs >= 28 && cl.segs <= 36) return 'Coupler';
+    if (cl.segs >= 3 && cl.segs <= 10) return 'Splitter';
+    return 'Splitter/Coupler';
+  }
+
+  // Compute rotation-aware text lookup nearby a symbol (real PDF text first, then SHX)
+  function makeLabelReader(pdfData, shxFont, helpers) {
+    const S = pdfData.scale || 1.0;
+    const textItems = pdfData.textItems || [];
+    const shxPaths = (pdfData.rawLayers && pdfData.rawLayers.TEXT) || [];
+    const shxIdx = helpers ? helpers.makeSpatialIndex(shxPaths, 30 * S) : null;
+    const txtIdx = helpers ? helpers.makeSpatialIndex(textItems.map((t) => ({
+      x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, text: t.text, x: t.x, y: t.y,
+    })), 30 * S) : null;
+    const shxDec = (helpers && shxFont) ? helpers.createShxDecoder(shxFont) : null;
+
+    function nearbyPdfText(cx, cy, rad, re) {
+      if (!txtIdx) return '';
+      const hits = txtIdx.query(cx - rad, cy - rad, cx + rad, cy + rad)
+        .filter((t) => !re || re.test(t.text.trim()))
+        .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      return hits.length ? hits[0].text.trim() : '';
+    }
+    function nearbyShxText(cx, cy, rad, allowed) {
+      if (!shxIdx || !shxDec) return '';
+      const hits = shxIdx.query(cx - rad, cy - rad, cx + rad, cy + rad);
+      if (!hits.length) return '';
+      const grps = helpers.groupHoriz(hits, 0.14 * S);
+      // Pick closest short group
+      let best = null, bestD = Infinity;
+      for (const g of grps) {
+        const gPaths = g.paths || g;
+        if (gPaths.length > 10) continue;
+        const gx = (g.x0 + g.x1) / 2, gy = (g.y0 + g.y1) / 2;
+        const d = Math.hypot(gx - cx, gy - cy);
+        if (d < bestD) { bestD = d; best = g; }
+      }
+      if (!best) return '';
+      const txt = shxDec.decodeGroups([best], 0, allowed, S)[0] || '';
+      return txt.trim();
+    }
+    // Normalized vector signature of nearby text/symbol strokes (catches value changes even if SHX misses a rotated digit!)
+    function geomSig(cl) {
+      const lenR = Math.round(cl.len / Math.max(0.5, S));
+      const wR = Math.round(cl.w / Math.max(0.5, S));
+      const hR = Math.round(cl.h / Math.max(0.5, S));
+      return { segs: cl.segs, len: lenR, filled: cl.filled, w: wR, h: hR };
+    }
+    return {
+      readTapVal(cl) {
+        const rad = 10 * S;
+        const real = nearbyPdfText(cl.cx, cl.cy, rad, /^\d{1,2}$/);
+        if (real) return real;
+        // Also check SHX/TEXT digits immediately adjacent to this tap
+        const v = nearbyShxText(cl.cx, cl.cy, rad, '0123456789');
+        return /^\d{1,2}$/.test(v) ? v : '';
+      },
+      readSplitLabel(cl) {
+        const rad = 20 * S;
+        const real = nearbyPdfText(cl.cx, cl.cy, rad, /^(?:DC-?\d+|-\d+|\d+W|S-?\d+)$/i);
+        if (real) return real.toUpperCase();
+        const v = nearbyShxText(cl.cx, cl.cy, rad, '0123456789-WDCS');
+        return v ? v.toUpperCase() : '';
+      },
+      geomSig,
+    };
+  }
+
+  // Compute similarity transform mapping b4 visual coords -> after visual coords
+  function computeAlignment(b4, after) {
+    const sB = b4.scale || 1.0, sA = after.scale || 1.0;
+    const scaleRatio = sA / sB;
+    const bByName = {};
+    for (const a of (b4.amps || [])) {
+      const n = normTok(a.data.name);
+      if (n && n.length >= 3) bByName[n] = a;
+    }
+    const dxs = [], dys = [];
+    for (const a of (after.amps || [])) {
+      const n = normTok(a.data.name);
+      if (n && bByName[n]) {
+        const p = bByName[n];
+        const ax = (a.bbox.x0 + a.bbox.x1) / 2, ay = (a.bbox.y0 + a.bbox.y1) / 2;
+        const bx = (p.bbox.x0 + p.bbox.x1) / 2, by = (p.bbox.y0 + p.bbox.y1) / 2;
+        dxs.push(ax - scaleRatio * bx);
+        dys.push(ay - scaleRatio * by);
+      }
+    }
+    if (dxs.length >= 2) {
+      const dx = median(dxs), dy = median(dys);
+      return { scale: scaleRatio, dx, dy, anchors: dxs.length, method: 'amp-anchors' };
+    }
+    // Fallback: identity when same dimensions & scale, else align designBounds centers
+    if (Math.abs(b4.xf.vw - after.xf.vw) <= 4 && Math.abs(b4.xf.vh - after.xf.vh) <= 4 && Math.abs(scaleRatio - 1) < 0.05) {
+      return { scale: 1.0, dx: 0, dy: 0, anchors: dxs.length, method: 'page-identity' };
+    }
+    const dbB = b4.designBounds || { x0: 0, y0: 0, x1: b4.xf.vw, y1: b4.xf.vh };
+    const dbA = after.designBounds || { x0: 0, y0: 0, x1: after.xf.vw, y1: after.xf.vh };
+    const bcx = (dbB.x0 + dbB.x1) / 2, bcy = (dbB.y0 + dbB.y1) / 2;
+    const acx = (dbA.x0 + dbA.x1) / 2, acy = (dbA.y0 + dbA.y1) / 2;
+    return { scale: scaleRatio, dx: acx - scaleRatio * bcx, dy: acy - scaleRatio * bcy, anchors: dxs.length, method: 'bounds-center' };
+  }
+
+  function mapPt(al, x, y) {
+    return [al.scale * x + al.dx, al.scale * y + al.dy];
+  }
+  function mapBox(al, bb) {
+    const p1 = mapPt(al, bb.x0, bb.y0), p2 = mapPt(al, bb.x1, bb.y1);
+    return { x0: Math.min(p1[0], p2[0]), y0: Math.min(p1[1], p2[1]), x1: Math.max(p1[0], p2[0]), y1: Math.max(p1[1], p2[1]) };
+  }
+  function nearestMatch(ax, ay, list, usedSet, maxDist) {
+    let bestIdx = -1, bestD = maxDist;
+    for (let i = 0; i < list.length; i++) {
+      if (usedSet.has(i)) continue;
+      const d = Math.hypot(list[i].ax - ax, list[i].ay - ay);
+      if (d <= bestD) { bestD = d; bestIdx = i; }
+    }
+    return bestIdx;
+  }
+
+  // Main Before (b4) vs After (Overallmap) comparison
+  function compareDesignPdfs(b4Data, afterData, shxFont, helpers) {
+    const S = afterData.scale || 1.0;
+    const Sb = b4Data.scale || 1.0;
+    const al = computeAlignment(b4Data, afterData);
+    const rB = makeLabelReader(b4Data, shxFont, helpers);
+    const rA = makeLabelReader(afterData, shxFont, helpers);
+    const changes = [];
+    const covered = []; // bounding boxes already clouded (avoid duplicate generic clouds)
+    let cid = 1;
+
+    function pushChange(kind, status, bbox, title, beforeTxt, afterTxt, detail) {
+      const pad = Math.max(4, 7 * S);
+      const rb = { x0: bbox.x0 - pad, y0: bbox.y0 - pad, x1: bbox.x1 + pad, y1: bbox.y1 + pad };
+      changes.push({
+        id: `CHG-${String(cid++).padStart(3, '0')}`,
+        tag: `D${String(cid - 1).padStart(2, '0')}`,
+        kind,          // 'TAP' | 'SPLITTER' | 'AMP' | 'EOL' | 'LE' | 'PS' | 'DESIGN'
+        status,        // 'CHANGED' | 'ADDED' | 'REMOVED'
+        bbox: rb,
+        title,
+        before: beforeTxt,
+        after: afterTxt,
+        detail,
+      });
+      covered.push({ x0: rb.x0 - 10 * S, y0: rb.y0 - 10 * S, x1: rb.x1 + 10 * S, y1: rb.y1 + 10 * S });
+    }
+    function isCovered(cx, cy) {
+      return covered.some((c) => cx >= c.x0 && cx <= c.x1 && cy >= c.y0 && cy <= c.y1);
+    }
+
+    // ---- 1. TAPS (Layer L330): port count + value + visual geometry ----
+    const tapsB = clusterPaths((b4Data.rawLayers && b4Data.rawLayers.L330) || [], 9.5 * Sb, 3.0 * Sb).map((cl) => {
+      const p = mapPt(al, cl.cx, cl.cy);
+      const port = classifyTapPort(cl, Sb);
+      const val = rB.readTapVal(cl);
+      return { cl, ax: p[0], ay: p[1], bb: mapBox(al, cl.bbox), port, val, label: val ? `${port} ${val}` : port, sig: rB.geomSig(cl) };
+    });
+    const tapsA = clusterPaths((afterData.rawLayers && afterData.rawLayers.L330) || [], 9.5 * S, 3.0 * S).map((cl) => {
+      const port = classifyTapPort(cl, S);
+      const val = rA.readTapVal(cl);
+      return { cl, ax: cl.cx, ay: cl.cy, bb: cl.bbox, port, val, label: val ? `${port} ${val}` : port, sig: rA.geomSig(cl) };
+    });
+    const usedTB = new Set();
+    for (const ta of tapsA) {
+      const bi = nearestMatch(ta.ax, ta.ay, tapsB, usedTB, 16 * S);
+      if (bi === -1) {
+        pushChange('TAP', 'ADDED', ta.bb, 'Tap Added', 'Not in Before PDF', ta.label, `New tap (${ta.label}) added in Overallmap PDF.`);
+        continue;
+      }
+      usedTB.add(bi);
+      const tb = tapsB[bi];
+      const bothVal = ta.val && tb.val;
+      const valDiff = bothVal && ta.val !== tb.val;
+      const portDiff = ta.port !== tb.port && ta.port !== 'Tap' && tb.port !== 'Tap';
+      const segDiff = Math.abs(ta.sig.segs - tb.sig.segs);
+      const lenRatio = Math.abs(ta.sig.len - tb.sig.len) / Math.max(1, ta.sig.len, tb.sig.len);
+      const geomDiff = !bothVal && ((segDiff >= 2) || lenRatio >= 0.14);
+      if (valDiff || portDiff || geomDiff) {
+        const bTxt = tb.label + (!bothVal ? ` (${tb.sig.segs} strokes)` : '');
+        const aTxt = ta.label + (!bothVal ? ` (${ta.sig.segs} strokes)` : '');
+        const msg = valDiff && portDiff
+          ? `Tap changed: ${tb.label} -> ${ta.label}`
+          : (valDiff ? `Tap value changed: ${tb.label} -> ${ta.label}` : (portDiff ? `Tap port count changed: ${tb.label} -> ${ta.label}` : `Tap symbol/value changed at same location (${bTxt} -> ${aTxt})`));
+        pushChange('TAP', 'CHANGED', ta.bb, 'Tap Changed', bTxt, aTxt, msg);
+      }
+    }
+    tapsB.forEach((tb, bi) => {
+      if (!usedTB.has(bi)) {
+        pushChange('TAP', 'REMOVED', tb.bb, 'Tap Removed', tb.label, 'Removed in Overallmap', `Tap (${tb.label}) present in Before PDF was removed.`);
+      }
+    });
+
+    // ---- 2. SPLITTERS & DIRECTIONAL COUPLERS (Layer L331) ----
+    const splB = clusterPaths((b4Data.rawLayers && b4Data.rawLayers.L331) || [], 11 * Sb, 3.0 * Sb).map((cl) => {
+      const p = mapPt(al, cl.cx, cl.cy);
+      const val = rB.readSplitLabel(cl);
+      const sKind = classifySplitKind(val, cl);
+      return { cl, ax: p[0], ay: p[1], bb: mapBox(al, cl.bbox), sKind, val, label: val ? `${sKind} ${val}` : sKind, sig: rB.geomSig(cl) };
+    });
+    const splA = clusterPaths((afterData.rawLayers && afterData.rawLayers.L331) || [], 11 * S, 3.0 * S).map((cl) => {
+      const val = rA.readSplitLabel(cl);
+      const sKind = classifySplitKind(val, cl);
+      return { cl, ax: cl.cx, ay: cl.cy, bb: cl.bbox, sKind, val, label: val ? `${sKind} ${val}` : sKind, sig: rA.geomSig(cl) };
+    });
+    const usedSB = new Set();
+    for (const sa of splA) {
+      const bi = nearestMatch(sa.ax, sa.ay, splB, usedSB, 18 * S);
+      if (bi === -1) {
+        pushChange('SPLITTER', 'ADDED', sa.bb, `${sa.sKind} Added`, 'Not in Before PDF', sa.label, `New ${sa.label} added in Overallmap PDF.`);
+        continue;
+      }
+      usedSB.add(bi);
+      const sb = splB[bi];
+      const valDiff = sa.val && sb.val && sa.val !== sb.val;
+      const kindDiff = sa.sKind !== sb.sKind;
+      const segDiff = Math.abs(sa.sig.segs - sb.sig.segs);
+      const lenRatio = Math.abs(sa.sig.len - sb.sig.len) / Math.max(1, sa.sig.len, sb.sig.len);
+      const geomDiff = !(sa.val && sb.val) && (segDiff >= 2 || lenRatio >= 0.14 || sa.sig.filled !== sb.sig.filled);
+      if (valDiff || kindDiff || geomDiff) {
+        const bTxt = sb.label + (!(sa.val && sb.val) ? ` (${sb.sig.segs} strokes)` : '');
+        const aTxt = sa.label + (!(sa.val && sb.val) ? ` (${sa.sig.segs} strokes)` : '');
+        pushChange('SPLITTER', 'CHANGED', sa.bb, 'Splitter / Coupler Changed', bTxt, aTxt, `Splitter/Coupler changed: ${bTxt} -> ${aTxt}`);
+      }
+    }
+    splB.forEach((sb, bi) => {
+      if (!usedSB.has(bi)) {
+        pushChange('SPLITTER', 'REMOVED', sb.bb, `${sb.sKind} Removed`, sb.label, 'Removed in Overallmap', `${sb.label} present in Before PDF was removed.`);
+      }
+    });
+
+    // ---- 3. AMPS / NODES (Layer L352) ----
+    const ampsB = (b4Data.amps || []).map((a) => {
+      const p = mapPt(al, (a.bbox.x0 + a.bbox.x1) / 2, (a.bbox.y0 + a.bbox.y1) / 2);
+      return { a, ax: p[0], ay: p[1], bb: mapBox(al, a.bbox) };
+    });
+    const ampsA = (afterData.amps || []).map((a) => ({
+      a, ax: (a.bbox.x0 + a.bbox.x1) / 2, ay: (a.bbox.y0 + a.bbox.y1) / 2, bb: a.bbox,
+    }));
+    const usedAB = new Set();
+    for (const aa of ampsA) {
+      const an = normTok(aa.a.data.name);
+      let bi = -1;
+      if (an && an.length >= 3) {
+        bi = ampsB.findIndex((b, idx) => !usedAB.has(idx) && normTok(b.a.data.name) === an);
+      }
+      if (bi === -1) bi = nearestMatch(aa.ax, aa.ay, ampsB, usedAB, 24 * S);
+      if (bi === -1) {
+        pushChange('AMP', 'ADDED', aa.bb, `AMP Added: ${aa.a.data.name || aa.a.idx}`, 'Not in Before PDF', aa.a.data.pn || aa.a.data.name || 'AMP', `New active block ${aa.a.data.name || '#' + aa.a.idx} added.`);
+        continue;
+      }
+      usedAB.add(bi);
+      const da = aa.a.data, db = ampsB[bi].a.data;
+      const diffs = [];
+      const chk = (lbl, bv, av) => { if (bv !== av) diffs.push(`${lbl}: ${bv || '-'} -> ${av || '-'}`); };
+      chk('Model', normTok(db.pn), normTok(da.pn));
+      chk('Casc', normVal0(db.casc), normVal0(da.casc));
+      chk('PS', normTok(db.ps), normTok(da.ps));
+      chk('In1002/102', normPair0(db.in1002, db.in102), normPair0(da.in1002, da.in102));
+      chk('Out1002/102', normPair0(db.out1002, db.out102), normPair0(da.out1002, da.out102));
+      chk('In85/5', normPair0(db.in85, db.in5), normPair0(da.in85, da.in5));
+      chk('Out85/5', normPair0(db.out85, db.out5), normPair0(da.out85, da.out5));
+      chk('Dist', normVal0(db.dist), normVal0(da.dist));
+      chk('Splice', normTok(db.splice), normTok(da.splice));
+      chk('EQ', normPair0(db.fwd_eq, db.ret_eq), normPair0(da.fwd_eq, da.ret_eq));
+      chk('Pad', normPair0(db.fwd_pad, db.ret_pad), normPair0(da.fwd_pad, da.ret_pad));
+      chk('Volt', normVal0(db.volt), normVal0(da.volt));
+      chk('Mode', normTok(db.mode), normTok(da.mode));
+      if (diffs.length) {
+        const nm = da.name || db.name || `AMP #${aa.a.idx}`;
+        pushChange('AMP', 'CHANGED', aa.bb, `AMP Changed: ${nm}`, diffs.map((d) => d.split(': ')[1].split(' -> ')[0]).join(', '), diffs.map((d) => d.split(' -> ')[1]).join(', '), diffs.join(' | '));
+      }
+    }
+    ampsB.forEach((ab, bi) => {
+      if (!usedAB.has(bi)) {
+        const nm = ab.a.data.name || `AMP #${ab.a.idx}`;
+        pushChange('AMP', 'REMOVED', ab.bb, `AMP Removed: ${nm}`, ab.a.data.pn || nm, 'Removed in Overallmap', `Active block ${nm} removed.`);
+      }
+    });
+
+    // ---- 4. EOLs (Layer L353) ----
+    const eolsB = (b4Data.eols || []).map((e) => {
+      const p = mapPt(al, (e.bbox.x0 + e.bbox.x1) / 2, (e.bbox.y0 + e.bbox.y1) / 2);
+      return { e, ax: p[0], ay: p[1], bb: mapBox(al, e.bbox) };
+    });
+    const eolsA = (afterData.eols || []).map((e) => ({
+      e, ax: (e.bbox.x0 + e.bbox.x1) / 2, ay: (e.bbox.y0 + e.bbox.y1) / 2, bb: e.bbox,
+    }));
+    const usedEB = new Set();
+    for (const ea of eolsA) {
+      const bi = nearestMatch(ea.ax, ea.ay, eolsB, usedEB, 22 * S);
+      const da = ea.e.data;
+      const aLbl = `${da.top_left}|${da.dist}'|${da.f1002}/${da.f102}`;
+      if (bi === -1) {
+        pushChange('EOL', 'ADDED', ea.bb, 'EOL Added', 'Not in Before PDF', aLbl, `New EOL block (${aLbl}) added.`);
+        continue;
+      }
+      usedEB.add(bi);
+      const db = eolsB[bi].e.data;
+      const bLbl = `${db.top_left}|${db.dist}'|${db.f1002}/${db.f102}`;
+      if (normVal0(db.top_left) !== normVal0(da.top_left) || normVal0(db.dist) !== normVal0(da.dist) ||
+          normVal0(db.f1002) !== normVal0(da.f1002) || normVal0(db.f102) !== normVal0(da.f102)) {
+        pushChange('EOL', 'CHANGED', ea.bb, 'EOL Changed', bLbl, aLbl, `EOL changed: ${bLbl} -> ${aLbl}`);
+      }
+    }
+    eolsB.forEach((eb, bi) => {
+      if (!usedEB.has(bi)) {
+        const db = eb.e.data;
+        const bLbl = `${db.top_left}|${db.dist}'|${db.f1002}/${db.f102}`;
+        pushChange('EOL', 'REMOVED', eb.bb, 'EOL Removed', bLbl, 'Removed in Overallmap', `EOL block (${bLbl}) removed.`);
+      }
+    });
+
+    // ---- 5. LINE EXTENDERS (Layer L332) ----
+    const lesB = (b4Data.les || []).map((l) => {
+      const p = mapPt(al, l.cx, l.cy);
+      return { l, ax: p[0], ay: p[1], bb: mapBox(al, l.bbox) };
+    });
+    const lesA = (afterData.les || []).map((l) => ({ l, ax: l.cx, ay: l.cy, bb: l.bbox }));
+    const usedLB = new Set();
+    for (const la of lesA) {
+      const bi = nearestMatch(la.ax, la.ay, lesB, usedLB, 18 * S);
+      const aState = la.l.shaded ? 'Shaded LE' : 'Hollow LE';
+      if (bi === -1) {
+        pushChange('LE', 'ADDED', la.bb, 'LE Added', 'Not in Before PDF', aState, `New ${aState} added.`);
+        continue;
+      }
+      usedLB.add(bi);
+      const bState = lesB[bi].l.shaded ? 'Shaded LE' : 'Hollow LE';
+      if (bState !== aState) {
+        pushChange('LE', 'CHANGED', la.bb, 'LE Changed', bState, aState, `LE symbol changed: ${bState} -> ${aState}`);
+      }
+    }
+    lesB.forEach((lb, bi) => {
+      if (!usedLB.has(bi)) {
+        const bState = lb.l.shaded ? 'Shaded LE' : 'Hollow LE';
+        pushChange('LE', 'REMOVED', lb.bb, 'LE Removed', bState, 'Removed in Overallmap', `${bState} removed.`);
+      }
+    });
+
+    // ---- 6. POWER SUPPLIES (Layer L344) ----
+    const psB = (b4Data.power_supplies || []).map((p) => {
+      const pt = mapPt(al, (p.bbox.x0 + p.bbox.x1) / 2, (p.bbox.y0 + p.bbox.y1) / 2);
+      return { p, ax: pt[0], ay: pt[1], bb: mapBox(al, p.bbox) };
+    });
+    const psA = (afterData.power_supplies || []).map((p) => ({
+      p, ax: (p.bbox.x0 + p.bbox.x1) / 2, ay: (p.bbox.y0 + p.bbox.y1) / 2, bb: p.bbox,
+    }));
+    const usedPB = new Set();
+    for (const pa of psA) {
+      const bi = nearestMatch(pa.ax, pa.ay, psB, usedPB, 24 * S);
+      const da = pa.p.data;
+      const aLbl = `${da.amp_draw}A / ${da.rated_a}A/${da.rated_v}V`;
+      if (bi === -1) {
+        pushChange('PS', 'ADDED', pa.bb, 'Power Supply Added', 'Not in Before PDF', aLbl, `New Power Supply (${aLbl}) added.`);
+        continue;
+      }
+      usedPB.add(bi);
+      const db = psB[bi].p.data;
+      const bLbl = `${db.amp_draw}A / ${db.rated_a}A/${db.rated_v}V`;
+      if (normVal0(db.amp_draw) !== normVal0(da.amp_draw) || normVal0(db.rated_a) !== normVal0(da.rated_a) || normVal0(db.rated_v) !== normVal0(da.rated_v)) {
+        pushChange('PS', 'CHANGED', pa.bb, 'Power Supply Changed', bLbl, aLbl, `PS changed: ${bLbl} -> ${aLbl}`);
+      }
+    }
+    psB.forEach((pb, bi) => {
+      if (!usedPB.has(bi)) {
+        const db = pb.p.data;
+        pushChange('PS', 'REMOVED', pb.bb, 'Power Supply Removed', `${db.amp_draw}A / ${db.rated_a}A/${db.rated_v}V`, 'Removed in Overallmap', 'Power Supply removed.');
+      }
+    });
+
+    // ---- 7. ANY OTHER DESIGN LAYER CHANGES (Bridger, Node, Power Inserter, Inline EQ, Coax Cable) ----
+    const otherLayers = [
+      ['L342', 'Bridger / MB Amp'],
+      ['L346', 'Optical Node'],
+      ['L341', 'Power Inserter'],
+      ['L324', 'Inline EQ / Term'],
+      ['L318', 'Coax Cable'],
+      ['L325', 'Cable / Splice'],
+    ];
+    const gSize = Math.max(20, 32 * S);
+    const gKey = (gx, gy) => `${gx},${gy}`;
+    const diffCells = [];
+    for (const [lay, layLbl] of otherLayers) {
+      const pB = (b4Data.rawLayers && b4Data.rawLayers[lay]) || [];
+      const pA = (afterData.rawLayers && afterData.rawLayers[lay]) || [];
+      const mB = new Map(), mA = new Map();
+      function accum(paths, map, isBefore) {
+        for (const p of paths) {
+          for (const s of (p.segs || [])) {
+            let x1 = s[0], y1 = s[1], x2 = s[2], y2 = s[3];
+            if (isBefore) {
+              const q1 = mapPt(al, x1, y1), q2 = mapPt(al, x2, y2);
+              x1 = q1[0]; y1 = q1[1]; x2 = q2[0]; y2 = q2[1];
+            }
+            const ln = Math.hypot(x2 - x1, y2 - y1);
+            if (ln < 0.3 * S) continue;
+            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+            const k = gKey(Math.floor(mx / gSize), Math.floor(my / gSize));
+            let v = map.get(k);
+            if (!v) { v = { n: 0, len: 0, gx: Math.floor(mx / gSize), gy: Math.floor(my / gSize) }; map.set(k, v); }
+            v.n++; v.len += ln;
+          }
+        }
+      }
+      accum(pB, mB, true);
+      accum(pA, mA, false);
+      const keys = new Set([...mB.keys(), ...mA.keys()]);
+      for (const k of keys) {
+        const vb = mB.get(k) || { n: 0, len: 0 };
+        const va = mA.get(k) || { n: 0, len: 0 };
+        const ref = mA.get(k) || mB.get(k);
+        const cx = (ref.gx + 0.5) * gSize, cy = (ref.gy + 0.5) * gSize;
+        if (isCovered(cx, cy)) continue;
+        const dLen = va.len - vb.len;
+        const dN = va.n - vb.n;
+        const maxLen = Math.max(va.len, vb.len, 1);
+        const maxN = Math.max(va.n, vb.n, 1);
+        if ((Math.abs(dLen) >= 12 * S && Math.abs(dLen) / maxLen >= 0.32) || (Math.abs(dN) >= 4 && Math.abs(dN) / maxN >= 0.45)) {
+          diffCells.push({
+            gx: ref.gx, gy: ref.gy, lay, layLbl,
+            status: vb.n === 0 ? 'ADDED' : (va.n === 0 ? 'REMOVED' : 'CHANGED'),
+            bLen: vb.len, aLen: va.len,
+          });
+        }
+      }
+    }
+    // Merge adjacent generic cells so each changed run gets ONE neat red revision cloud
+    const usedCell = new Uint8Array(diffCells.length);
+    for (let i = 0; i < diffCells.length; i++) {
+      if (usedCell[i]) continue;
+      usedCell[i] = 1;
+      const stack = [i];
+      const grp = [];
+      while (stack.length) {
+        const cur = stack.pop();
+        grp.push(diffCells[cur]);
+        for (let j = 0; j < diffCells.length; j++) {
+          if (usedCell[j]) continue;
+          if (Math.abs(diffCells[j].gx - diffCells[cur].gx) <= 1 && Math.abs(diffCells[j].gy - diffCells[cur].gy) <= 1) {
+            usedCell[j] = 1; stack.push(j);
+          }
+        }
+      }
+      const x0 = Math.min(...grp.map((c) => c.gx)) * gSize;
+      const y0 = Math.min(...grp.map((c) => c.gy)) * gSize;
+      const x1 = (Math.max(...grp.map((c) => c.gx)) + 1) * gSize;
+      const y1 = (Math.max(...grp.map((c) => c.gy)) + 1) * gSize;
+      const labels = Array.from(new Set(grp.map((c) => c.layLbl))).join(', ');
+      const bTot = grp.reduce((s, c) => s + c.bLen, 0);
+      const aTot = grp.reduce((s, c) => s + c.aLen, 0);
+      const st = bTot < 1 ? 'ADDED' : (aTot < 1 ? 'REMOVED' : 'CHANGED');
+      pushChange('DESIGN', st, { x0, y0, x1, y1 }, `Design Change (${labels})`,
+        st === 'ADDED' ? 'Not in Before PDF' : `Present (${Math.round(bTot)} pt)`,
+        st === 'REMOVED' ? 'Removed in Overallmap' : `Present (${Math.round(aTot)} pt)`,
+        `${labels} geometry ${st.toLowerCase()} compared to Before PDF.`);
+    }
+
+    const byKind = {};
+    for (const c of changes) byKind[c.kind] = (byKind[c.kind] || 0) + 1;
+    return {
+      alignment: al,
+      changes,
+      summary: { total: changes.length, byKind },
+    };
+  }
+
+  // ---- True AutoCAD-Style Scalloped RED Revision Cloud Drawer + Clickable Popup Note ----
+  function drawScallopCloud(page, xf, x0, y0, x1, y1, S, PDFLib) {
+    const { PDFName, PDFArray, PDFNumber } = PDFLib;
+    const step = Math.max(7.5, Math.min(18.0, 12.5 * Math.max(0.55, S)));
+    const w = x1 - x0, h = y1 - y0;
+    const nx = Math.max(2, Math.round(w / step));
+    const ny = Math.max(2, Math.round(h / step));
+    const pts = [];
+    // Walk clockwise in visual space: outward normal points LEFT of each CCW / RIGHT of CW vector
+    // In visual coords (x right, y down):
+    //   top edge: (x0,y0) -> (x1,y0), outward = (0, -1)
+    //   right edge: (x1,y0) -> (x1,y1), outward = (1, 0)
+    //   bottom edge: (x1,y1) -> (x0,y1), outward = (0, 1)
+    //   left edge: (x0,y1) -> (x0,y0), outward = (-1, 0)
+    function edge(ax, ay, bx, by, n, ox, oy) {
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 1) / n;
+        const sx = ax + (bx - ax) * t0, sy = ay + (by - ay) * t0;
+        const ex = ax + (bx - ax) * t1, ey = ay + (by - ay) * t1;
+        pts.push([sx, sy, ex, ey, ox, oy]);
+      }
+    }
+    edge(x0, y0, x1, y0, nx, 0, -1);
+    edge(x1, y0, x1, y1, ny, 1, 0);
+    edge(x1, y1, x0, y1, nx, 0, 1);
+    edge(x0, y1, x0, y0, ny, -1, 0);
+
+    const ops = ['q'];
+    const lw = Math.max(1.15, 1.85 * Math.min(1.0, S));
+    ops.push(`0.860 0.100 0.100 RG ${lw.toFixed(2)} w 1 J 1 j`);
+    const pStart = xf.toPdf(pts[0][0], pts[0][1]);
+    ops.push(`${pStart[0].toFixed(2)} ${pStart[1].toFixed(2)} m`);
+    for (const [sx, sy, ex, ey, ox, oy] of pts) {
+      const chLen = Math.hypot(ex - sx, ey - sy);
+      const bulge = chLen * 0.44;
+      const c1 = xf.toPdf(sx + (ex - sx) * 0.25 + ox * bulge, sy + (ey - sy) * 0.25 + oy * bulge);
+      const c2 = xf.toPdf(sx + (ex - sx) * 0.75 + ox * bulge, sy + (ey - sy) * 0.75 + oy * bulge);
+      const pe = xf.toPdf(ex, ey);
+      ops.push(`${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${pe[0].toFixed(2)} ${pe[1].toFixed(2)} c`);
+    }
+    ops.push('h S Q');
+
+    const stream = page.doc.context.stream(ops.join('\n'));
+    const ref = page.doc.context.register(stream);
+    const contents = page.node.get(PDFName.of('Contents'));
+    if (contents instanceof PDFArray) {
+      contents.push(ref);
+    } else if (contents) {
+      page.node.set(PDFName.of('Contents'), page.doc.context.obj([contents, ref]));
+    } else {
+      page.node.set(PDFName.of('Contents'), ref);
+    }
+    void PDFNumber;
+  }
+
+  function applyDiffClouds(pdfDoc, page, xf, S, diffChanges, fontBold, fontReg, PDFLib) {
+    if (!diffChanges || !diffChanges.length) return 0;
+    const { rgb, degrees, PDFName, PDFString, PDFNumber } = PDFLib;
+    const pw = xf.vw, ph = xf.vh, rotDeg = xf.rot;
+    const RED = rgb(0.86, 0.10, 0.10);
+    const WHITE = rgb(1, 1, 1);
+    const redArr = [0.86, 0.10, 0.10];
+
+    function visRectToPdf(x0, y0, x1, y1) {
+      const pts = [xf.toPdf(x0, y0), xf.toPdf(x1, y0), xf.toPdf(x1, y1), xf.toPdf(x0, y1)];
+      const px0 = Math.min(...pts.map((p) => p[0])), py0 = Math.min(...pts.map((p) => p[1]));
+      const px1 = Math.max(...pts.map((p) => p[0])), py1 = Math.max(...pts.map((p) => p[1]));
+      return { x: px0, y: py0, width: px1 - px0, height: py1 - py0 };
+    }
+    function getAnnotsArr() {
+      let arr = page.node.Annots();
+      if (!arr) { arr = pdfDoc.context.obj([]); page.node.set(PDFName.of('Annots'), arr); }
+      return arr;
+    }
+    function drawPill(x0, y0, x1, y1, txt) {
+      const pr = visRectToPdf(x0, y0, x1, y1);
+      page.drawRectangle({ x: pr.x, y: pr.y, width: pr.width, height: pr.height, color: RED, borderColor: WHITE, borderWidth: 0.5 });
+      const textAngle = rotDeg === 270 ? -90 : (rotDeg === 90 ? 90 : (rotDeg === 180 ? 180 : 0));
+      const pT = xf.toPdf(x0 + 1.8 * Math.max(0.55, S), y1 - 2.0 * Math.max(0.55, S));
+      page.drawText(String(txt).replace(/[^\x20-\x7E]/g, '-'), {
+        x: pT[0], y: pT[1], size: Math.max(3.8, 5.6 * Math.max(0.55, S)), font: fontBold, color: WHITE, rotate: degrees(textAngle),
+      });
+    }
+    function makePopupRef(parentRef, ch) {
+      const popW = Math.min(290, Math.max(210, pw * 0.14));
+      const popH = 112;
+      let px = ch.bbox.x1 + 12;
+      if (px + popW > pw - 16) px = Math.max(16, ch.bbox.x0 - popW - 12);
+      const py = Math.max(16, Math.min(ph - popH - 16, ch.bbox.y0));
+      const pRect = visRectToPdf(px, py, px + popW, py + popH);
+      const popDict = pdfDoc.context.obj({
+        Type: 'Annot', Subtype: 'Popup',
+        Rect: [pRect.x, pRect.y, pRect.x + pRect.width, pRect.y + pRect.height],
+        Parent: parentRef, Open: false,
+      });
+      const popRef = pdfDoc.context.register(popDict);
+      getAnnotsArr().push(popRef);
+      return popRef;
+    }
+
+    const pillK = Math.max(0.55, Math.min(1.0, S * 0.95));
+    const pillH = Math.max(6.0, 10.0 * pillK);
+    const iconSz = Math.max(7.0, Math.min(13.0, 11.0 * Math.max(0.58, S)));
+
+    for (const ch of diffChanges) {
+      const { x0, y0, x1, y1 } = ch.bbox;
+      drawScallopCloud(page, xf, x0, y0, x1, y1, S, PDFLib);
+
+      const pillW = Math.max(12, (ch.tag.length * 3.8 + 4.8) * pillK);
+      const bulgePad = Math.max(5.5, 8.5 * Math.max(0.55, S));
+      const px0 = Math.max(4, Math.min(pw - pillW - iconSz - 6, x0));
+      const py0 = Math.max(4, y0 - pillH - bulgePad);
+      drawPill(px0, py0, px0 + pillW, py0 + pillH, ch.tag);
+
+      const title = `#${ch.tag} [DESIGN CHANGE] ${ch.title}`;
+      const body = [
+        `#${ch.tag} [DESIGN CHANGE - ${ch.kind} ${ch.status}]`,
+        `Before (b4 PDF): ${ch.before}`,
+        `After (Overallmap): ${ch.after}`,
+        `Detail: ${ch.detail}`,
+      ].join('\n');
+      const safeTitle = PDFString.of(title.replace(/[^\x20-\x7E]/g, '-'));
+      const safeSubj = PDFString.of(`Design Change (${ch.kind})`);
+      const safeBody = PDFString.of(body.replace(/[^\x20-\x7E\n]/g, '-'));
+
+      // Transparent Square hotspot over entire red cloud (Border [0 0 0] hides inner box hairline!)
+      const br = visRectToPdf(x0, y0, x1, y1);
+      const sqDict = pdfDoc.context.obj({
+        Type: 'Annot', Subtype: 'Square',
+        Rect: [br.x, br.y, br.x + br.width, br.y + br.height],
+        T: safeTitle, Subj: safeSubj, Contents: safeBody,
+        C: redArr, Border: [0, 0, 0], BS: pdfDoc.context.obj({ W: 0, S: 'S' }), F: PDFNumber.of(4),
+      });
+      const sqRef = pdfDoc.context.register(sqDict);
+      sqDict.set(PDFName.of('Popup'), makePopupRef(sqRef, ch));
+      getAnnotsArr().push(sqRef);
+
+      // Visible red sticky-note icon cleanly aligned beside the D## pill above the cloud
+      const ix0 = Math.min(pw - iconSz - 4, px0 + pillW + 2.0);
+      const iy0 = Math.max(4, Math.min(ph - iconSz - 4, py0 + (pillH - iconSz) / 2));
+      const ir = visRectToPdf(ix0, iy0, ix0 + iconSz, iy0 + iconSz);
+      const txDict = pdfDoc.context.obj({
+        Type: 'Annot', Subtype: 'Text',
+        Rect: [ir.x, ir.y, ir.x + ir.width, ir.y + ir.height],
+        Name: 'Note', T: safeTitle, Subj: safeSubj, Contents: safeBody,
+        C: redArr, Open: false, F: PDFNumber.of(4),
+      });
+      const txRef = pdfDoc.context.register(txDict);
+      txDict.set(PDFName.of('Popup'), makePopupRef(txRef, ch));
+      getAnnotsArr().push(txRef);
+    }
+    void fontReg;
+    return diffChanges.length;
+  }
+
+  global.LodeDiffEngine = { compareDesignPdfs, applyDiffClouds };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 
@@ -22794,7 +23603,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
   }
 
-  ['pdf', 'active', 'tap'].forEach((k) => {
+  ['pdf', 'active', 'tap', 'b4'].forEach((k) => {
     const inp = $('in-' + k), drop = $('drop-' + k);
     const fi = $('fi-' + k), fn = $('fn-' + k);
     inp.addEventListener('change', () => {
@@ -22825,7 +23634,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
 
   window.clearAll = function () {
-    ['pdf', 'active', 'tap'].forEach(window.clearOne);
+    ['pdf', 'active', 'tap', 'b4'].forEach(window.clearOne);
     if (lastPdfUrl) { URL.revokeObjectURL(lastPdfUrl); lastPdfUrl = null; }
     lastReport = null;
     $('results').style.display = 'none';
@@ -22843,6 +23652,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  function badgeLabel(grp) {
+    if (grp === 'DIFF') return 'CLOUD';
+    if (grp === 'LE') return 'GREEN';
+    if (grp === 'SPLICE') return 'PINK';
+    if (grp === 'VOLTAGE') return 'YELLOW';
+    if (grp === 'EOL') return 'RED';
+    return 'BLUE';
+  }
+
   function renderTable() {
     if (!lastReport) return;
     const q = $('search').value.trim().toLowerCase();
@@ -22850,7 +23668,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (curFilter === 'ISSUES' && f.status === 'PASS') return false;
       else if (curFilter === 'FAIL' && f.status !== 'FAIL') return false;
       else if (curFilter === 'WARN' && f.status !== 'WARN') return false;
-      else if (['AMP', 'VOLTAGE', 'SPLICE', 'EOL', 'LE'].includes(curFilter) && (f.status === 'PASS' || f.color_group !== curFilter)) return false;
+      else if (['AMP', 'VOLTAGE', 'SPLICE', 'EOL', 'LE', 'DIFF'].includes(curFilter) && (f.status === 'PASS' || f.color_group !== curFilter)) return false;
       if (!q) return true;
       return `${f.device} ${f.field} ${f.excel} ${f.pdf} ${f.excel_loc} ${f.message} ${f.action}`.toLowerCase().includes(q);
     });
@@ -22858,7 +23676,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       ? rows.map((f, i) => `
         <tr>
           <td>${i + 1}</td>
-          <td><span class="badge b-${esc(f.color_group)}">${esc(f.color_group === 'LE' ? 'GREEN' : (f.color_group === 'SPLICE' ? 'PINK' : (f.color_group === 'VOLTAGE' ? 'YELLOW' : (f.color_group === 'EOL' ? 'RED' : 'BLUE'))))}</span></td>
+          <td><span class="badge b-${esc(f.color_group)}">${esc(badgeLabel(f.color_group))}</span></td>
           <td class="s-${esc(f.status)}">${esc(f.status)}</td>
           <td><strong>${esc(f.device)}</strong><div class="note">${esc(f.pdf_loc)}</div></td>
           <td>${esc(f.field)}</td>
@@ -22902,45 +23720,83 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     const pdfFile = $('in-pdf').files[0];
     const actFile = $('in-active').files[0];
     const tapFile = $('in-tap').files[0];
-    if (!pdfFile || !actFile) {
-      setStatus('err', 'Please select both (1) Design Map PDF and (2) Lode Network Excel (active.xlsx).');
+    const b4File = $('in-b4').files[0];
+    if (!pdfFile || (!actFile && !b4File)) {
+      setStatus('err', 'Please select (1) Overallmap PDF and at least (2) Lode Network Excel OR (4) Before Design PDF (b4.pdf).');
       return;
     }
     $('btn-run').disabled = true;
     setStep(2);
-    setStatus('info', 'Reading PDF vector layers (L352 AMP, L353 EOL, L344 PS, L332 LE, TEXT) and Excel sheets...');
+    setStatus('info', b4File ? 'Reading Overallmap PDF, Before PDF (b4), and Excel sheets for complete QC + Red Cloud Diff...' : 'Reading PDF vector layers (L352 AMP, L353 EOL, L344 PS, L332 LE, TEXT) and Excel sheets...');
     await new Promise((r) => setTimeout(r, 30));
 
     try {
       const t0 = performance.now();
-      const [pdfBuf, actBuf, tapBuf] = await Promise.all([
+      const [pdfBuf, actBuf, tapBuf, b4Buf] = await Promise.all([
         pdfFile.arrayBuffer(),
-        actFile.arrayBuffer(),
+        actFile ? actFile.arrayBuffer() : Promise.resolve(null),
         tapFile ? tapFile.arrayBuffer() : Promise.resolve(null),
+        b4File ? b4File.arrayBuffer() : Promise.resolve(null),
       ]);
 
       const pdfData = await window.LodeShxQA.extractCadDataFromPdf(new Uint8Array(pdfBuf), window.__SHX_FONT__, window.__PS_FONT__);
-      const actWb = window.XLSX.read(new Uint8Array(actBuf), { type: 'array' });
-      const actData = window.LodeShxQA.parseActiveWorkbook(actWb);
+      let rep;
       let tapData = null;
-      if (tapBuf) {
-        const tapWb = window.XLSX.read(new Uint8Array(tapBuf), { type: 'array' });
-        tapData = window.LodeShxQA.tryParseTapWorkbook(tapWb);
+      if (actBuf) {
+        const actWb = window.XLSX.read(new Uint8Array(actBuf), { type: 'array' });
+        const actData = window.LodeShxQA.parseActiveWorkbook(actWb);
+        if (tapBuf) {
+          const tapWb = window.XLSX.read(new Uint8Array(tapBuf), { type: 'array' });
+          tapData = window.LodeShxQA.tryParseTapWorkbook(tapWb);
+        } else {
+          tapData = window.LodeShxQA.tryParseTapWorkbook(actWb);
+        }
+        rep = window.LodeShxQA.runQa(pdfData, actData, tapData);
       } else {
-        tapData = window.LodeShxQA.tryParseTapWorkbook(actWb);
+        rep = {
+          summary: {
+            total: 0, pass: 0, warn: 0, fail: 0,
+            amp_blocks: pdfData.amps.length, eol_blocks: pdfData.eols.length, ps_boxes: pdfData.power_supplies.length,
+            le_count: (pdfData.les || []).length, le_shaded_count: (pdfData.shaded_les || []).length,
+            by_category: {},
+          },
+          findings: [],
+        };
+      }
+
+      let diffRes = null;
+      if (b4Buf) {
+        const b4Data = await window.LodeShxQA.extractCadDataFromPdf(new Uint8Array(b4Buf), window.__SHX_FONT__, window.__PS_FONT__);
+        diffRes = window.LodeDiffEngine.compareDesignPdfs(b4Data, pdfData, window.__SHX_FONT__, window.LodeShxQA.helpers);
+        for (const ch of diffRes.changes) {
+          rep.findings.push({
+            id: ch.id, category: 'DESIGN_DIFF', color_group: 'DIFF', status: 'FAIL',
+            device: `${ch.tag} ${ch.title}`, field: `${ch.kind} (${ch.status})`,
+            excel: ch.before, pdf: ch.after, delta: ch.status,
+            excel_loc: b4File.name, pdf_loc: pdfFile.name,
+            message: ch.detail, action: 'Review red revision cloud against approved design change.',
+            block_kind: 'DIFF', block_idx: 0,
+          });
+        }
+        rep.summary.total = rep.findings.length;
+        rep.summary.fail = rep.findings.filter((x) => x.status === 'FAIL').length;
+        rep.summary.warn = rep.findings.filter((x) => x.status === 'WARN').length;
+        rep.summary.diff_count = diffRes.changes.length;
+        rep.summary.diff_align = diffRes.alignment;
       }
 
       const styleMode = $('opt-style') ? $('opt-style').value : 'auto';
       const sizeMode = $('opt-size') ? $('opt-size').value : 'auto';
-      const rep = window.LodeShxQA.runQa(pdfData, actData, tapData);
-      const outBytes = await window.LodeShxQA.annotatePdfWithFindings(pdfData, rep, pdfFile.name, { styleMode, sizeMode });
-      const ni = outBytes.__noteInfo || { style: styleMode, noteScale: pdfData.scale || 1, plotScale: pdfData.scale || 1, pages: 1 };
+      const outBytes = await window.LodeShxQA.annotatePdfWithFindings(pdfData, rep, pdfFile.name, {
+        styleMode, sizeMode, diffChanges: diffRes ? diffRes.changes : null,
+      });
+      const ni = outBytes.__noteInfo || { style: styleMode, noteScale: pdfData.scale || 1, plotScale: pdfData.scale || 1, pages: 1, diffClouds: 0 };
       const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
 
       if (lastPdfUrl) URL.revokeObjectURL(lastPdfUrl);
       const blob = new Blob([outBytes], { type: 'application/pdf' });
       lastPdfUrl = URL.createObjectURL(blob);
-      lastPdfName = pdfFile.name.replace(/\.pdf$/i, '') + '_QA_ISSUES.pdf';
+      lastPdfName = pdfFile.name.replace(/\.pdf$/i, '') + '_QC_ISSUES.pdf';
       lastReport = rep;
 
       const dl = $('dl-pdf');
@@ -22949,10 +23805,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
       const s = rep.summary;
       const issueCountBy = (grp) => rep.findings.filter((f) => f.status !== 'PASS' && f.color_group === grp).length;
-      const blocksBy = (grp) => new Set(rep.findings.filter((f) => f.status !== 'PASS' && f.color_group === grp && f.block_idx).map((f) => `${f.block_kind}:${f.block_idx}`)).size;
+      const blocksBy = (grp) => grp === 'DIFF'
+        ? (s.diff_count || 0)
+        : new Set(rep.findings.filter((f) => f.status !== 'PASS' && f.color_group === grp && f.block_idx).map((f) => `${f.block_kind}:${f.block_idx}`)).size;
 
-      $('res-title').textContent = `QA Complete — ${pdfFile.name}`;
-      $('res-sub').textContent = `Completed in ${elapsed}s · Single page (${ni.pages} pg) · Plot scale ${ni.plotScale}× · Note style: ${ni.style} (${ni.noteScale}×) · ${s.amp_blocks} AMPs, ${s.eol_blocks} EOLs, ${s.ps_boxes} PS, ${s.le_count || 0} LEs (${s.le_shaded_count || 0} shaded)` + (tapData ? ` · ${tapData.taps.length} tap rows` : ' · No tap sheet loaded');
+      $('res-title').textContent = `QC Complete — ${pdfFile.name}` + (b4File ? ` vs ${b4File.name}` : '');
+      $('res-sub').textContent = `Completed in ${elapsed}s · Single page (${ni.pages} pg) · Plot scale ${ni.plotScale}× · Mode: ${ni.style}`
+        + (diffRes ? ` · Diff aligned (${diffRes.alignment.method}, ${diffRes.alignment.anchors} anchors): ${diffRes.changes.length} red clouds` : '')
+        + ` · ${s.amp_blocks} AMPs, ${s.eol_blocks} EOLs, ${s.ps_boxes} PS, ${s.le_count || 0} LEs (${s.le_shaded_count || 0} shaded)`
+        + (tapData ? ` · ${tapData.taps.length} tap rows` : (actBuf ? ' · No tap sheet loaded' : ' · PDF-only Diff Mode'));
 
       $('kpis').innerHTML = `
         <div class="kpi"><div class="lbl">Total Checks</div><div class="val">${s.total}</div></div>
@@ -22963,6 +23824,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <div class="kpi pink"><div class="lbl">PINK &middot; FM902T/B</div><div class="val">${blocksBy('SPLICE')}</div><div class="note">${issueCountBy('SPLICE')} findings</div></div>
         <div class="kpi red"><div class="lbl">RED &middot; EOL Blocks</div><div class="val">${blocksBy('EOL')}</div><div class="note">${issueCountBy('EOL')} findings</div></div>
         <div class="kpi green"><div class="lbl">GREEN &middot; Shaded LE</div><div class="val">${blocksBy('LE')}</div><div class="note">${issueCountBy('LE')} shaded / ${s.le_count || 0} total</div></div>
+        ${b4File ? `<div class="kpi cloud"><div class="lbl">RED CLOUD &middot; Diff</div><div class="val" style="color:#991b1b">${s.diff_count || 0}</div><div class="note">b4 vs Overallmap</div></div>` : ''}
       `;
 
       curFilter = 'ISSUES';
@@ -22970,7 +23832,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       renderTable();
       $('results').style.display = 'block';
       setStep(3);
-      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items (incl. ${s.le_shaded_count || 0} GREEN shaded LEs). Single-page PDF ready — ` + (ni.style === 'popup' ? 'click any colored error frame or note icon to pop up its full reason!' : `all notes placed on Page 1 (${ni.noteScale}× scale).`));
+      const diffTxt = diffRes ? ` + ${diffRes.changes.length} RED CLOUD design change${diffRes.changes.length === 1 ? '' : 's'} vs b4.pdf` : '';
+      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items${diffTxt}. Click any colored error frame, note icon, or red revision cloud to pop up its full reason!`);
       $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       console.error(err);
