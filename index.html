@@ -137,7 +137,7 @@
   .kpi.pink { border-left: 4px solid var(--pink); }
   .kpi.red { border-left: 4px solid var(--red); }
   .kpi.green { border-left: 4px solid #15803d; }
-  .kpi.diff { border-left: 4px solid #991b1b; background: #fff5f5; }
+  .kpi.diff { border-left: 4px solid #6d28d9; background: #f5f3ff; }
   .toolbar {
     display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
     align-items: center; margin: 14px 0 10px;
@@ -153,7 +153,7 @@
   .tab[data-f="VOLTAGE"].active { background: #fde047; color: #1c1917; border-color: var(--yellow-bd); }
   .tab[data-f="SPLICE"].active { background: var(--pink); }
   .tab[data-f="LE"].active { background: #15803d; }
-  .tab[data-f="DIFF"].active { background: #b91c1c; border-color: #7f1d1d; }
+  .tab[data-f="DIFF"].active { background: #6d28d9; border-color: #4c1d95; }
   input[type=search] {
     padding: 7px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; min-width: 220px;
   }
@@ -173,7 +173,7 @@
   .b-VOLTAGE { background: var(--yellow-bg); color: #1c1917; border: 1px solid var(--yellow-bd); }
   .b-SPLICE { background: var(--pink); }
   .b-LE { background: #15803d; }
-  .b-DIFF { background: #991b1b; border: 1px dashed #fecaca; }
+  .b-DIFF { background: #6d28d9; }
   .s-FAIL { color: var(--red); font-weight: 800; }
   .s-WARN { color: #b45309; font-weight: 800; }
   .s-PASS { color: var(--green); font-weight: 800; }
@@ -184,8 +184,8 @@
 <body>
 <header>
   <div>
-    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#b91c1c;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.2</span></h1>
-    <p>100% Offline &middot; Complete QC: Excel Checks + Before-vs-After Design Changes &middot; Click Any Error to Pop Up Note</p>
+    <h1>Lode Data CAD PDF QA Automation Tool <span style="font-size:12px;font-weight:700;background:#6d28d9;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px">v6.3</span></h1>
+    <p>100% Offline &middot; Complete QC: Excel Checks + Clean Design Change Pins (No Clouds / No Red Lines) &middot; Click Any Marker to Pop Up Note</p>
   </div>
   <div class="legend">
     <span class="pill" style="background:#0052cc">BLUE = AMP</span>
@@ -193,7 +193,7 @@
     <span class="pill" style="background:#db2777">PINK = FM902T/B Splice</span>
     <span class="pill" style="background:#dc2626">RED = EOL</span>
     <span class="pill" style="background:#15803d">GREEN = Shaded LE</span>
-    <span class="pill" style="background:#991b1b">DESIGN CHANGES = b4 vs Map</span>
+    <span class="pill" style="background:#6d28d9">PURPLE PIN = DESIGN CHANGES</span>
   </div>
 </header>
 
@@ -232,10 +232,10 @@
         <div class="finfo" id="fi-tap"><span id="fn-tap"></span><button type="button" class="rm" onclick="clearOne('tap')">&times; Remove</button></div>
       </div>
 
-      <div class="drop" id="drop-b4" style="border-color:#fca5a5;background:#fff5f5">
-        <span class="tag" style="background:#fee2e2;color:#991b1b">Optional &middot; Design Diff</span>
+      <div class="drop" id="drop-b4" style="border-color:#c4b5fd;background:#f5f3ff">
+        <span class="tag" style="background:#ede9fe;color:#5b21b6">Optional &middot; Design Diff</span>
         <strong>4. Before Design PDF (<code>b4.pdf</code>)</strong>
-        <small>Compare <strong>b4 vs Overallmap</strong> &mdash; marks <strong>DESIGN CHANGES</strong> clearly (Tap, Splitter, Coupler, Added/Removed AMP/LE/EOL/PS, AMP Model swap, Node, Cable) with a crisp label &amp; popup.</small>
+        <small>Compare <strong>b4 vs Overallmap</strong> &mdash; marks <strong>DESIGN CHANGES</strong> with clean purple <code>D##</code> pins in empty space (no clouds, no red lines, never hides data blocks).</small>
         <input type="file" id="in-b4" accept=".pdf">
         <div class="finfo" id="fi-b4"><span id="fn-b4"></span><button type="button" class="rm" onclick="clearOne('b4')">&times; Remove</button></div>
       </div>
@@ -261,11 +261,19 @@
           <option value="large">Large (1.00&times;)</option>
         </select>
       </label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#7f1d1d;cursor:pointer">
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#4c1d95">
+        Design Diff Marker:
+        <select id="opt-diff-style" style="padding:6px 10px;border:1px solid #c4b5fd;border-radius:7px;font-size:12.5px;background:#fff;color:#0f172a;font-weight:600">
+          <option value="pins" selected>Clean Purple Pins (Default &mdash; No Lines, No Clouds)</option>
+          <option value="brackets">Minimal Corner Ticks + Pin (No Box)</option>
+          <option value="none">Table &amp; CSV Only (Zero Map Marks)</option>
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#5b21b6;cursor:pointer">
         <input type="checkbox" id="opt-diff-sig">
         Also include signal/data-block edits (EQ/Pad/Volt/EOL) in Design Changes
       </label>
-      <span class="note"><strong>DESIGN CHANGES</strong> highlight physical changes only (no clouds, not Excel errors). Click any frame, note icon, or DESIGN CHANGES box to pop up its full reason!</span>
+      <span class="note"><strong>DESIGN CHANGES</strong> use compact non-overlapping purple <code>D##</code> pins (no clouds, no red lines, never cover CAD blocks). Click any pin or error to pop up its full reason!</span>
     </div>
 
     <div class="actions">
@@ -22557,10 +22565,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         getAnnotsArr().push(txRef);
       }
 
-      // Sleek compact 5-color Legend Ribbon in the quietest corner of Page 1
-      if (entries.length) {
+      // Sleek compact Legend Ribbon in the quietest corner of Page 1 (includes PURPLE = DESIGN CHANGES when b4.pdf provided)
+      const nD = (opts.diffChanges && opts.diffChanges.length) ? opts.diffChanges.length : 0;
+      const diffStyleEff = opts.diffStyle || 'pins';
+      if (entries.length || nD) {
         const legScale = Math.max(0.42, Math.min(0.95, Math.min(pw / 1450, ph / 1000)));
-        const legW = 860 * legScale, legH = 42 * legScale;
+        const legW = (nD ? 1055 : 860) * legScale, legH = 42 * legScale;
         let legendOrigin = [16, 16];
         const cands = [
           [16, 16], [pw - legW - 16, 16],
@@ -22579,7 +22589,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         const topH = 18 * legScale;
         drawBox(lx, ly, lx + legW, ly + legH, DARK, rgb(0.99, 0.99, 1), Math.max(0.8, 1.3 * legScale));
         drawBox(lx, ly, lx + legW, ly + topH, DARK, DARK, 0.5);
-        drawTxt(lx + 9 * legScale, ly + 12.6 * legScale, `${baseName}  -  ${entries.length} ERRORS  |  CLICK / HOVER ANY ERROR OR NOTE ICON TO POP UP REASON`, 7.9 * legScale, WHITE, true);
+        const hdrRight = nD && diffStyleEff === 'none'
+          ? ` | ${nD} DESIGN CHANGES (SEE TABLE / CSV)`
+          : (nD ? ` | ${nD} DESIGN CHANGES (CLICK D## PIN)` : '');
+        drawTxt(lx + 9 * legScale, ly + 12.6 * legScale, `${baseName}  -  ${entries.length} ERRORS${hdrRight}  |  CLICK ANY MARKER TO POP UP REASON`, 7.6 * legScale, WHITE, true);
         const by = ly + topH + 6.0 * legScale;
         [
           ['AMP', `BLUE=AMP (${nA})`, 10],
@@ -22591,6 +22604,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           drawBox(lx + ox * legScale, by, lx + (ox + 13) * legScale, by + 10 * legScale, STYLE[k2].stroke, STYLE[k2].fill, 0.6);
           drawTxt(lx + (ox + 17) * legScale, by + 7.8 * legScale, lbl, 7.5 * legScale, STYLE[k2].stroke, true);
         });
+        if (nD) {
+          const PURPLE = rgb(0.43, 0.16, 0.85);
+          const ox = 850;
+          drawBox(lx + ox * legScale, by, lx + (ox + 13) * legScale, by + 10 * legScale, PURPLE, PURPLE, 0.6);
+          drawTxt(lx + (ox + 17) * legScale, by + 7.8 * legScale, `PURPLE=DESIGN CHANGES (${nD})`, 7.4 * legScale, PURPLE, true);
+        }
       }
     }
 
@@ -22781,14 +22800,26 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
     }
 
-    // Optional Before-vs-After Design Changes markers on SAME Page 1 (no clouds)!
+    // Optional Before-vs-After Design Changes markers on SAME Page 1 (no clouds, no red lines)!
     let designChangeCount = 0;
+    const diffStyleUsed = opts.diffStyle || 'pins';
     if (opts.diffChanges && opts.diffChanges.length && global.LodeDiffEngine) {
-      designChangeCount = global.LodeDiffEngine.applyDiffMarks(pdfDoc, page, xf, S, opts.diffChanges, fontBold, fontReg, PDFLib);
+      const diffObs = [
+        ...usedPills,
+        ...pdfData.amps.map((a) => a.bbox),
+        ...pdfData.eols.map((e) => e.bbox),
+        ...pdfData.power_supplies.map((p) => p.bbox),
+        ...(pdfData.les || []).map((l) => l.bbox),
+      ];
+      designChangeCount = global.LodeDiffEngine.applyDiffMarks(pdfDoc, page, xf, S, opts.diffChanges, fontBold, fontReg, PDFLib, {
+        diffStyle: diffStyleUsed,
+        obstacles: diffObs,
+      });
     }
 
     const effectiveInfo = {
       style: finalStyle,
+      diffStyle: diffStyleUsed,
       noteScale: Math.round(usedScale * 100) / 100,
       plotScale: Math.round(S * 100) / 100,
       callouts: cnt,
@@ -22808,7 +22839,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>/* Before-vs-After HFC Design PDF Diff Engine + Clean "DESIGN CHANGES" Markers (100% offline) */
+<script>/* Before-vs-After HFC Design PDF Diff Engine + Clean "DESIGN CHANGES" Pin Markers (100% offline) */
 (function (global) {
   'use strict';
 
@@ -23385,7 +23416,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         const dN = va.n - vb.n;
         const maxLen = Math.max(va.len, vb.len, 1);
         const maxN = Math.max(va.n, vb.n, 1);
-        if ((Math.abs(dLen) >= 12 * S && Math.abs(dLen) / maxLen >= 0.32) || (Math.abs(dN) >= 4 && Math.abs(dN) / maxN >= 0.45)) {
+        if ((Math.abs(dLen) >= 18 * S && Math.abs(dLen) / maxLen >= 0.40) || (Math.abs(dN) >= 6 && Math.abs(dN) / maxN >= 0.50)) {
           diffCells.push({
             gx: ref.gx, gy: ref.gy, lay, layLbl,
             status: vb.n === 0 ? 'ADDED' : (va.n === 0 ? 'REMOVED' : 'CHANGED'),
@@ -23434,28 +23465,94 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     };
   }
 
-  // ---- Clean "DESIGN CHANGES" Box Marker + Clickable Popup Note (NO clouds) ----
-  function drawDesignBox(page, xf, x0, y0, x1, y1, S, PDFLib) {
-    const { rgb } = PDFLib;
-    const pts = [xf.toPdf(x0, y0), xf.toPdf(x1, y0), xf.toPdf(x1, y1), xf.toPdf(x0, y1)];
-    const px0 = Math.min(...pts.map((p) => p[0])), py0 = Math.min(...pts.map((p) => p[1]));
-    const px1 = Math.max(...pts.map((p) => p[0])), py1 = Math.max(...pts.map((p) => p[1]));
-    const lw = Math.max(1.15, 1.85 * Math.min(1.0, S));
-    page.drawRectangle({
-      x: px0, y: py0, width: px1 - px0, height: py1 - py0,
-      borderColor: rgb(0.82, 0.12, 0.12), borderWidth: lw,
-      color: rgb(0.95, 0.15, 0.15), opacity: 0.06,
-      borderOpacity: 0.95,
-    });
+  // ---- Clean "DESIGN CHANGES" Markers (NO clouds, NO red lines, NO opaque notepad icons) ----
+  // Modes:
+  //   'pins'     (default) : subtle borderless tint wash + compact non-overlapping purple D## pin + click-to-popup
+  //   'brackets'           : 4 tiny purple L-corner ticks (no closed box) + compact D## pin + click-to-popup
+  //   'none'               : zero marks drawn on PDF (results shown cleanly in table, CSV & legend count)
+  function drawCornerTicks(page, xf, x0, y0, x1, y1, S, color, PDFLib) {
+    const w = x1 - x0, h = y1 - y0;
+    const t = Math.max(4.0, Math.min(10.0, Math.min(w, h) * 0.28));
+    const lw = Math.max(0.75, 1.2 * Math.min(1.0, S));
+    const segs = [
+      [x0, y0, x0 + t, y0], [x0, y0, x0, y0 + t],
+      [x1, y0, x1 - t, y0], [x1, y0, x1, y0 + t],
+      [x0, y1, x0 + t, y1], [x0, y1, x0, y1 - t],
+      [x1, y1, x1 - t, y1], [x1, y1, x1, y1 - t],
+    ];
+    for (const [ax, ay, bx, by] of segs) {
+      const p1 = xf.toPdf(ax, ay), p2 = xf.toPdf(bx, by);
+      page.drawLine({ start: { x: p1[0], y: p1[1] }, end: { x: p2[0], y: p2[1] }, thickness: lw, color, opacity: 0.9 });
+    }
+    void PDFLib;
   }
 
-  function applyDiffMarks(pdfDoc, page, xf, S, diffChanges, fontBold, fontReg, PDFLib) {
+  function applyDiffMarks(pdfDoc, page, xf, S, diffChanges, fontBold, fontReg, PDFLib, opts) {
     if (!diffChanges || !diffChanges.length) return 0;
+    const diffStyle = (opts && opts.diffStyle) || 'pins';
+    if (diffStyle === 'none') return diffChanges.length;
+
     const { rgb, degrees, PDFName, PDFString, PDFNumber } = PDFLib;
     const pw = xf.vw, ph = xf.vh, rotDeg = xf.rot;
-    const RED = rgb(0.82, 0.12, 0.12);
+    // Distinct deep violet/purple so Design Changes never clash with RED EOL or other QA colors
+    const PURPLE = rgb(0.43, 0.16, 0.85);
+    const WASH = rgb(0.49, 0.23, 0.93);
     const WHITE = rgb(1, 1, 1);
-    const redArr = [0.82, 0.12, 0.12];
+    const purpleArr = [0.43, 0.16, 0.85];
+
+    const obstacles = [];
+    if (opts && Array.isArray(opts.obstacles)) {
+      for (const ob of opts.obstacles) {
+        if (ob && typeof ob.x0 === 'number') obstacles.push(ob);
+      }
+    }
+
+    function overlaps(list, r, pad) {
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (r.x0 - pad < o.x1 && r.x1 + pad > o.x0 && r.y0 - pad < o.y1 && r.y1 + pad > o.y0) return true;
+      }
+      return false;
+    }
+
+    function pickPinSlot(br, w, h) {
+      const cx = (br.x0 + br.x1) / 2, cy = (br.y0 + br.y1) / 2;
+      const g = Math.max(2.0, 3.0 * Math.max(0.55, S));
+      const rings = [1, 2, 3, 4];
+      const candidates = [];
+      for (const ring of rings) {
+        const d = g * ring + (ring - 1) * (h + 2);
+        candidates.push(
+          [cx - w / 2, br.y0 - h - d],
+          [br.x1 + d, br.y0],
+          [br.x0 - w - d, br.y0],
+          [cx - w / 2, br.y1 + d],
+          [br.x1 + d, br.y1 - h],
+          [br.x0 - w - d, br.y1 - h],
+          [br.x1 + d, cy - h / 2],
+          [br.x0 - w - d, cy - h / 2],
+          [br.x1 + d, br.y0 - h - d],
+          [br.x0 - w - d, br.y0 - h - d],
+          [br.x1 + d, br.y1 + d],
+          [br.x0 - w - d, br.y1 + d]
+        );
+      }
+      for (const [rx, ry] of candidates) {
+        const x = Math.max(6, Math.min(pw - w - 6, rx));
+        const y = Math.max(6, Math.min(ph - h - 6, ry));
+        const cand = { x0: x, y0: y, x1: x + w, y1: y + h };
+        if (!overlaps(obstacles, cand, 1.2)) {
+          obstacles.push(cand);
+          return cand;
+        }
+      }
+      // Fallback: place neatly just above top-left corner
+      const fx = Math.max(6, Math.min(pw - w - 6, br.x0));
+      const fy = Math.max(6, Math.min(ph - h - 6, br.y0 - h - g));
+      const fcand = { x0: fx, y0: fy, x1: fx + w, y1: fy + h };
+      obstacles.push(fcand);
+      return fcand;
+    }
 
     function visRectToPdf(x0, y0, x1, y1) {
       const pts = [xf.toPdf(x0, y0), xf.toPdf(x1, y0), xf.toPdf(x1, y1), xf.toPdf(x0, y1)];
@@ -23468,14 +23565,37 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (!arr) { arr = pdfDoc.context.obj([]); page.node.set(PDFName.of('Annots'), arr); }
       return arr;
     }
-    function drawPill(x0, y0, x1, y1, txt, fs, padX) {
-      const pr = visRectToPdf(x0, y0, x1, y1);
-      page.drawRectangle({ x: pr.x, y: pr.y, width: pr.width, height: pr.height, color: RED, borderColor: WHITE, borderWidth: 0.5 });
+    function drawPinBadge(pin, txt, fs) {
+      const pr = visRectToPdf(pin.x0, pin.y0, pin.x1, pin.y1);
+      page.drawRectangle({
+        x: pr.x, y: pr.y, width: pr.width, height: pr.height,
+        color: PURPLE, borderColor: WHITE, borderWidth: 0.6,
+      });
       const textAngle = rotDeg === 270 ? -90 : (rotDeg === 90 ? 90 : (rotDeg === 180 ? 180 : 0));
-      const pT = xf.toPdf(x0 + padX, y1 - (y1 - y0 - fs) * 0.5 - fs * 0.12);
+      const tw = fontBold.widthOfTextAtSize(txt, fs);
+      const pwVis = pin.x1 - pin.x0;
+      const phVis = pin.y1 - pin.y0;
+      const pT = xf.toPdf(pin.x0 + (pwVis - tw) * 0.5, pin.y1 - (phVis - fs) * 0.5 - fs * 0.12);
       page.drawText(String(txt).replace(/[^\x20-\x7E]/g, '-'), {
         x: pT[0], y: pT[1], size: fs, font: fontBold, color: WHITE, rotate: degrees(textAngle),
       });
+    }
+    function drawTinyLeader(pin, br) {
+      const pcx = (pin.x0 + pin.x1) / 2, pcy = (pin.y0 + pin.y1) / 2;
+      const tx = Math.max(br.x0, Math.min(br.x1, pcx));
+      const ty = Math.max(br.y0, Math.min(br.y1, pcy));
+      const sx = Math.max(pin.x0, Math.min(pin.x1, tx));
+      const sy = Math.max(pin.y0, Math.min(pin.y1, ty));
+      const dist = Math.hypot(tx - sx, ty - sy);
+      if (dist > 3.0) {
+        const p1 = xf.toPdf(sx, sy), p2 = xf.toPdf(tx, ty);
+        page.drawLine({
+          start: { x: p1[0], y: p1[1] }, end: { x: p2[0], y: p2[1] },
+          thickness: Math.max(0.45, 0.7 * Math.min(1.0, S)),
+          color: PURPLE, opacity: 0.85,
+        });
+        page.drawCircle({ x: p2[0], y: p2[1], size: Math.max(1.1, 1.8 * Math.min(1.0, S)), color: PURPLE });
+      }
     }
     function makePopupRef(parentRef, ch) {
       const popW = Math.min(290, Math.max(210, pw * 0.14));
@@ -23493,23 +23613,45 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       getAnnotsArr().push(popRef);
       return popRef;
     }
+    function addPopupHotspot(visRect, ch, safeTitle, safeSubj, safeBody) {
+      const r = visRectToPdf(visRect.x0, visRect.y0, visRect.x1, visRect.y1);
+      const sqDict = pdfDoc.context.obj({
+        Type: 'Annot', Subtype: 'Square',
+        Rect: [r.x, r.y, r.x + r.width, r.y + r.height],
+        T: safeTitle, Subj: safeSubj, Contents: safeBody,
+        C: purpleArr, Border: [0, 0, 0], BS: pdfDoc.context.obj({ W: 0, S: 'S' }), F: PDFNumber.of(4),
+      });
+      const sqRef = pdfDoc.context.register(sqDict);
+      sqDict.set(PDFName.of('Popup'), makePopupRef(sqRef, ch));
+      getAnnotsArr().push(sqRef);
+    }
 
-    const pillK = Math.max(0.55, Math.min(1.0, S * 0.95));
-    const pillH = Math.max(6.4, 10.4 * pillK);
-    const pillFs = Math.max(3.8, 5.4 * pillK);
-    const padX = Math.max(2.0, 3.0 * pillK);
-    const iconSz = Math.max(7.0, Math.min(13.0, 11.0 * Math.max(0.58, S)));
+    const k = Math.max(0.50, Math.min(0.95, S * 0.85));
+    const pillH = Math.max(6.2, 9.6 * k);
+    const pillFs = Math.max(3.8, 5.2 * k);
+    const padX = Math.max(2.2, 3.0 * k);
 
     for (const ch of diffChanges) {
       const { x0, y0, x1, y1 } = ch.bbox;
-      drawDesignBox(page, xf, x0, y0, x1, y1, S, PDFLib);
 
-      const pillTxt = `${ch.tag} DESIGN CHANGES`;
-      const pillW = Math.max(24, fontBold.widthOfTextAtSize(pillTxt, pillFs) + padX * 2);
-      const gapY = Math.max(1.5, 2.5 * Math.max(0.55, S));
-      const px0 = Math.max(4, Math.min(pw - pillW - iconSz - 6, x0));
-      const py0 = Math.max(4, y0 - pillH - gapY);
-      drawPill(px0, py0, px0 + pillW, py0 + pillH, pillTxt, pillFs, padX);
+      // Subtle marker over changed location (NO cloud, NO red line!)
+      if (diffStyle === 'brackets') {
+        drawCornerTicks(page, xf, x0, y0, x1, y1, S, PURPLE, PDFLib);
+      } else {
+        // Default 'pins': gentle borderless lavender tint so every CAD line & digit stays 100% readable
+        const wr = visRectToPdf(x0, y0, x1, y1);
+        page.drawRectangle({
+          x: wr.x, y: wr.y, width: wr.width, height: wr.height,
+          color: WASH, opacity: 0.09, borderWidth: 0,
+        });
+      }
+
+      // Compact collision-free D## pin badge in empty space (no giant opaque sticky-note icons!)
+      const pillTxt = ch.tag;
+      const pillW = Math.max(12.5, fontBold.widthOfTextAtSize(pillTxt, pillFs) + padX * 2);
+      const pin = pickPinSlot(ch.bbox, pillW, pillH);
+      drawTinyLeader(pin, ch.bbox);
+      drawPinBadge(pin, pillTxt, pillFs);
 
       const title = `#${ch.tag} [DESIGN CHANGES] ${ch.title}`;
       const body = [
@@ -23522,31 +23664,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const safeSubj = PDFString.of(`Design Changes (${ch.kind})`);
       const safeBody = PDFString.of(body.replace(/[^\x20-\x7E\n]/g, '-'));
 
-      // Transparent Square hotspot over entire marked area (Border [0 0 0] hides inner box hairline!)
-      const br = visRectToPdf(x0, y0, x1, y1);
-      const sqDict = pdfDoc.context.obj({
-        Type: 'Annot', Subtype: 'Square',
-        Rect: [br.x, br.y, br.x + br.width, br.y + br.height],
-        T: safeTitle, Subj: safeSubj, Contents: safeBody,
-        C: redArr, Border: [0, 0, 0], BS: pdfDoc.context.obj({ W: 0, S: 'S' }), F: PDFNumber.of(4),
-      });
-      const sqRef = pdfDoc.context.register(sqDict);
-      sqDict.set(PDFName.of('Popup'), makePopupRef(sqRef, ch));
-      getAnnotsArr().push(sqRef);
-
-      // Visible red sticky-note icon cleanly aligned beside the DESIGN CHANGES pill
-      const ix0 = Math.min(pw - iconSz - 4, px0 + pillW + 2.0);
-      const iy0 = Math.max(4, Math.min(ph - iconSz - 4, py0 + (pillH - iconSz) / 2));
-      const ir = visRectToPdf(ix0, iy0, ix0 + iconSz, iy0 + iconSz);
-      const txDict = pdfDoc.context.obj({
-        Type: 'Annot', Subtype: 'Text',
-        Rect: [ir.x, ir.y, ir.x + ir.width, ir.y + ir.height],
-        Name: 'Note', T: safeTitle, Subj: safeSubj, Contents: safeBody,
-        C: redArr, Open: false, F: PDFNumber.of(4),
-      });
-      const txRef = pdfDoc.context.register(txDict);
-      txDict.set(PDFName.of('Popup'), makePopupRef(txRef, ch));
-      getAnnotsArr().push(txRef);
+      // Both the compact D## pin AND the subtle tinted zone open the full popup on click
+      addPopupHotspot(pin, ch, safeTitle, safeSubj, safeBody);
+      addPopupHotspot(ch.bbox, ch, safeTitle, safeSubj, safeBody);
     }
     void fontReg;
     return diffChanges.length;
@@ -23620,6 +23740,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('tbody').innerHTML = '';
     $('search').value = '';
     if ($('opt-diff-sig')) $('opt-diff-sig').checked = false;
+    if ($('opt-diff-style')) $('opt-diff-style').value = 'pins';
     setStatus('', '');
     setStep(1);
     $('btn-run').disabled = false;
@@ -23770,10 +23891,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
       const styleMode = $('opt-style') ? $('opt-style').value : 'auto';
       const sizeMode = $('opt-size') ? $('opt-size').value : 'auto';
+      const diffStyle = $('opt-diff-style') ? $('opt-diff-style').value : 'pins';
       const outBytes = await window.LodeShxQA.annotatePdfWithFindings(pdfData, rep, pdfFile.name, {
-        styleMode, sizeMode, diffChanges: diffRes ? diffRes.changes : null,
+        styleMode, sizeMode, diffStyle, diffChanges: diffRes ? diffRes.changes : null,
       });
-      const ni = outBytes.__noteInfo || { style: styleMode, noteScale: pdfData.scale || 1, plotScale: pdfData.scale || 1, pages: 1, diffClouds: 0 };
+      const ni = outBytes.__noteInfo || { style: styleMode, diffStyle, noteScale: pdfData.scale || 1, plotScale: pdfData.scale || 1, pages: 1, designChanges: 0 };
       const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
 
       if (lastPdfUrl) URL.revokeObjectURL(lastPdfUrl);
@@ -23794,7 +23916,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
       $('res-title').textContent = `QC Complete — ${pdfFile.name}` + (b4File ? ` vs ${b4File.name}` : '');
       $('res-sub').textContent = `Completed in ${elapsed}s · Single page (${ni.pages} pg) · Plot scale ${ni.plotScale}× · Mode: ${ni.style}`
-        + (diffRes ? ` · Diff aligned (${diffRes.alignment.method}, ${diffRes.alignment.anchors} anchors): ${diffRes.changes.length} design change${diffRes.changes.length === 1 ? '' : 's'}` : '')
+        + (diffRes ? ` · Diff aligned (${diffRes.alignment.method}, ${diffRes.alignment.anchors} anchors): ${diffRes.changes.length} design change${diffRes.changes.length === 1 ? '' : 's'} (${diffStyle})` : '')
         + ` · ${s.amp_blocks} AMPs, ${s.eol_blocks} EOLs, ${s.ps_boxes} PS, ${s.le_count || 0} LEs (${s.le_shaded_count || 0} shaded)`
         + (tapData ? ` · ${tapData.taps.length} tap rows` : (actBuf ? ' · No tap sheet loaded' : ' · PDF-only Diff Mode'));
 
@@ -23807,7 +23929,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <div class="kpi pink"><div class="lbl">PINK &middot; FM902T/B</div><div class="val">${blocksBy('SPLICE')}</div><div class="note">${issueCountBy('SPLICE')} findings</div></div>
         <div class="kpi red"><div class="lbl">RED &middot; EOL Blocks</div><div class="val">${blocksBy('EOL')}</div><div class="note">${issueCountBy('EOL')} findings</div></div>
         <div class="kpi green"><div class="lbl">GREEN &middot; Shaded LE</div><div class="val">${blocksBy('LE')}</div><div class="note">${issueCountBy('LE')} shaded / ${s.le_count || 0} total</div></div>
-        ${b4File ? `<div class="kpi diff"><div class="lbl">DESIGN CHANGES</div><div class="val" style="color:#991b1b">${s.diff_count || 0}</div><div class="note">${($('opt-diff-sig') && $('opt-diff-sig').checked) ? 'design + signal edits' : 'design changes only'}</div></div>` : ''}
+        ${b4File ? `<div class="kpi diff"><div class="lbl">DESIGN CHANGES</div><div class="val" style="color:#6d28d9">${s.diff_count || 0}</div><div class="note">${($('opt-diff-sig') && $('opt-diff-sig').checked) ? 'design + signal edits' : 'design changes only'}</div></div>` : ''}
       `;
 
       curFilter = 'ISSUES';
@@ -23816,7 +23938,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       $('results').style.display = 'block';
       setStep(3);
       const diffTxt = diffRes ? ` + ${diffRes.changes.length} DESIGN CHANGE${diffRes.changes.length === 1 ? '' : 'S'} vs b4.pdf` : '';
-      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items${diffTxt}. Click any colored error frame, note icon, or DESIGN CHANGES box to pop up its full reason!`);
+      const pinHint = diffRes && diffStyle === 'none' ? ' (listed in table & CSV below)' : ' (click any colored error or purple D## pin to pop up its full reason!)';
+      setStatus('ok', `✓ Done in ${elapsed}s! Found ${s.fail} FAIL and ${s.warn} WARN items${diffTxt}${pinHint}`);
       $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       console.error(err);
